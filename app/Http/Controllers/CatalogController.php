@@ -94,7 +94,7 @@ class CatalogController extends Controller
         ]);
 
         // Guardar la foto
-        $rutaImagen = $request->file('imagen')->store('catalogo', 'public');
+        $rutaImagen = $this->comprimirYGuardarImagen($request->file('imagen'), 'catalogo');
 
         // Registrar en la base de datos
         CatalogItem::create([
@@ -117,6 +117,10 @@ class CatalogController extends Controller
      */
     private function comprimirYGuardarImagen($archivo, $directorio)
     {
+        if (!function_exists('imagewebp')) {
+            return $archivo->store($directorio, 'public');
+        }
+
         $rutaOrigen = $archivo->getRealPath();
         $info = getimagesize($rutaOrigen);
         $mime = $info['mime'] ?? '';
@@ -135,6 +139,10 @@ class CatalogController extends Controller
             default:
                 // Si el formato no coincide, se guarda el archivo original directamente
                 return $archivo->store($directorio, 'public');
+        }
+
+        if (!$imagenOriginal) {
+            return $archivo->store($directorio, 'public');
         }
 
         $anchoOriginal = imagesx($imagenOriginal);
@@ -235,15 +243,18 @@ class CatalogController extends Controller
         $item->nivel_accesorios = $request->nivel_accesorios ?? 'na';
 
         // 4. Si el usuario subió una imagen nueva...
+        $imagenAnterior = null;
         if ($request->hasFile('imagen')) {
-            if ($item->imagen_path && Storage::disk('public')->exists($item->imagen_path)) {
-                Storage::disk('public')->delete($item->imagen_path);
-            }
-            $item->imagen_path = $request->file('imagen')->store('catalogo', 'public');
+            $imagenAnterior = $item->imagen_path;
+            $item->imagen_path = $this->comprimirYGuardarImagen($request->file('imagen'), 'catalogo');
         }
 
         // 5. Guardar cambios
         $item->save();
+
+        if (!empty($imagenAnterior) && Storage::disk('public')->exists($imagenAnterior)) {
+            Storage::disk('public')->delete($imagenAnterior);
+        }
 
         return back()->with('success', '¡Artículo actualizado correctamente!');
     }

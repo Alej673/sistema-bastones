@@ -164,8 +164,6 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     });
     Route::get('/admin/solicitudes-pendientes', [CotizadorController::class, 'buscarSolicitudesPendientes'])
         ->name('admin.solicitudes.pendientes');
-    // Ruta para gestionar la imagen a posteriori desde el historial de ventas
-    Route::post('/pedidos/{id}/imagen', [CotizadorController::class, 'gestionarImagenPedido'])->name('pedidos.imagen.gestionar');
 
     // Ventas e Historial (KPIs)
     Route::get('/ventas', [VentasController::class, 'index'])->name('ventas.index');

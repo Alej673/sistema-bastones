@@ -448,6 +448,17 @@ class VentasController extends Controller
     // =======================================================
     public function gestionarImagenPedido(Request $request, $id)
     {
+        if ($request->input('accion') !== 'eliminar') {
+            $request->validate([
+                'nueva_imagen' => 'required|image|mimes:jpeg,png,jpg,webp|max:4096',
+            ], [
+                'nueva_imagen.required' => 'Debes seleccionar una imagen para subir.',
+                'nueva_imagen.image'    => 'El archivo seleccionado debe ser una imagen válida.',
+                'nueva_imagen.mimes'    => 'Solo se permiten imágenes en formato JPG, JPEG, PNG o WEBP.',
+                'nueva_imagen.max'      => 'La imagen no puede superar los 4 MB.',
+            ]);
+        }
+
         try {
             $pedido = Pedido::findOrFail($id);
 
@@ -470,11 +481,7 @@ class VentasController extends Controller
 
             // ESCENARIO B: Subir una imagen nueva (o reemplazar la existente)
             if ($request->hasFile('nueva_imagen')) {
-                
-                // Si ya tenía una foto, la borramos del disco duro antes de subir la nueva
-                if ($pedido->imagen_referencia) {
-                    Storage::disk('public')->delete($pedido->imagen_referencia);
-                }
+                $imagenAnterior = $pedido->imagen_referencia;
 
                 // Guardamos la nueva foto en el storage
                 $rutaImagen = $request->file('nueva_imagen')->store('cotizaciones_referencias', 'public');
@@ -482,6 +489,11 @@ class VentasController extends Controller
                 // Actualizamos la base de datos
                 $pedido->imagen_referencia = $rutaImagen;
                 $pedido->save();
+
+                // Borramos la foto anterior solo cuando la nueva ya quedó persistida
+                if ($imagenAnterior) {
+                    Storage::disk('public')->delete($imagenAnterior);
+                }
 
                 return response()->json([
                     'success' => true, 

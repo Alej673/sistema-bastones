@@ -48,7 +48,7 @@ class CotizadorController extends Controller
         $configuraciones = Ajuste::pluck('valor', 'llave');
 
         // 4. Enviamos los datos empaquetados a la vista del cotizador
-        return view('cotizador.create', compact(
+        return view('Cotizador.create', compact(
             'insumos',
             'lanas',
             'cintasGarza',

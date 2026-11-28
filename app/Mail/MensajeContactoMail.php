@@ -19,7 +19,9 @@ class MensajeContactoMail extends Mailable
 
     public function build()
     {
-        return $this->subject('Nuevo Mensaje del Buzón: ' . $this->datos['asunto'])
-                    ->view('emails.contacto'); // Esta es la vista que crearemos ahora
+        $asunto = $this->datos['asunto'] ?? 'Consulta general';
+
+        return $this->subject('Nuevo Mensaje del Buzón: ' . $asunto)
+                    ->view('emails.contacto');
     }
 }

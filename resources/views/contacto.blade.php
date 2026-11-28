@@ -27,27 +27,27 @@
                     @csrf
                     <div class="row g-4">
                         <div class="col-md-12">
-                            <label for="nombre_queja" class="form-label fw-semibold text-secondary">Nombre Completo</label>
-                            <input type="text" class="form-control form-control-lg bg-light border-0" id="nombre_queja" name="nombre_queja" placeholder="Ej. Ana Pérez" required>
+                            <label for="nombre" class="form-label fw-semibold text-secondary">Nombre Completo</label>
+                            <input type="text" class="form-control form-control-lg bg-light border-0" id="nombre" name="nombre" value="{{ old('nombre') }}" placeholder="Ej. Ana Pérez" required>
                         </div>
                         
                         <!-- Nuevos campos de contacto -->
                         <div class="col-md-6">
-                            <label for="correo_queja" class="form-label fw-semibold text-secondary">Correo Electrónico</label>
-                            <input type="email" class="form-control form-control-lg bg-light border-0" id="correo_queja" name="correo_queja" placeholder="tu@correo.com" required>
+                            <label for="correo" class="form-label fw-semibold text-secondary">Correo Electrónico</label>
+                            <input type="email" class="form-control form-control-lg bg-light border-0" id="correo" name="correo" value="{{ old('correo') }}" placeholder="tu@correo.com" required>
                         </div>
                         <div class="col-md-6">
-                            <label for="telefono_queja" class="form-label fw-semibold text-secondary">Teléfono / WhatsApp</label>
-                            <input type="text" class="form-control form-control-lg bg-light border-0" id="telefono_queja" name="telefono_queja" placeholder="Ej. 099 123 4567">
+                            <label for="telefono" class="form-label fw-semibold text-secondary">Teléfono / WhatsApp</label>
+                            <input type="text" class="form-control form-control-lg bg-light border-0" id="telefono" name="telefono" value="{{ old('telefono') }}" placeholder="Ej. 099 123 4567">
                         </div>
 
                         <div class="col-12">
-                            <label for="asunto_queja" class="form-label fw-semibold text-secondary">Asunto / Motivo</label>
-                            <input type="text" class="form-control form-control-lg bg-light border-0" id="asunto_queja" name="asunto_queja" placeholder="Ej. Sugerencia sobre diseño" required>
+                            <label for="asunto" class="form-label fw-semibold text-secondary">Asunto / Motivo</label>
+                            <input type="text" class="form-control form-control-lg bg-light border-0" id="asunto" name="asunto" value="{{ old('asunto') }}" placeholder="Ej. Sugerencia sobre diseño" required>
                         </div>
                         <div class="col-12">
-                            <label for="mensaje_queja" class="form-label fw-semibold text-secondary">Detalle del mensaje</label>
-                            <textarea class="form-control form-control-lg bg-light border-0" id="mensaje_queja" name="mensaje_queja" rows="5" placeholder="Describe tu situación de manera detallada..." required></textarea>
+                            <label for="mensaje" class="form-label fw-semibold text-secondary">Detalle del mensaje</label>
+                            <textarea class="form-control form-control-lg bg-light border-0" id="mensaje" name="mensaje" rows="5" placeholder="Describe tu situación de manera detallada..." required>{{ old('mensaje') }}</textarea>
                         </div>
 
                         <!-- Token oculto de reCAPTCHA v3, se llena por JS antes del submit -->
@@ -131,24 +131,39 @@
 @endsection
 
 @push('js')
-<!-- Cargamos la API de Google reCAPTCHA v3 -->
-<script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}" async defer></script>
+@if(app()->environment('production'))
+    <!-- Cargamos la API de Google reCAPTCHA v3 solo en producción -->
+    <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}" async defer></script>
+@endif
 
 <script>
     document.getElementById('contacto-form').addEventListener('submit', function (e) {
+        const form = this;
+
+        @if(app()->environment('production'))
         // Frenamos el envío nativo: primero necesitamos el token de Google
         e.preventDefault();
 
-        grecaptcha.ready(function () {
-            grecaptcha.execute('{{ config('services.recaptcha.site_key') }}', { action: 'submit' })
-                .then(function (token) {
-                    // Inyectamos el token en el input oculto
-                    document.getElementById('g-recaptcha-response').value = token;
+        if (typeof grecaptcha === 'undefined') {
+            form.submit();
+            return;
+        }
 
-                    // Recién ahora sí enviamos el form a Laravel
-                    document.getElementById('contacto-form').submit();
-                });
+        grecaptcha.ready(function () {
+            try {
+                grecaptcha.execute('{{ config('services.recaptcha.site_key') }}', { action: 'contacto' })
+                    .then(function (token) {
+                        document.getElementById('g-recaptcha-response').value = token;
+                        form.submit();
+                    })
+                    .catch(function () {
+                        form.submit();
+                    });
+            } catch (err) {
+                form.submit();
+            }
         });
+        @endif
     });
 </script>
 @endpush

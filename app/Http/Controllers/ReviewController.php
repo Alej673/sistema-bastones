@@ -18,7 +18,7 @@ class ReviewController extends Controller
 
         // Solo admin/superadmin pueden crear una respuesta (con padre)
         if ($request->filled('review_padre_id')) {
-            if (!Auth::check() || !in_array(Auth::user()->role, ['admin', 'superadmin'])) {
+            if (!Auth::check() || !in_array(Auth::user()->role, ['admin', 'super_admin'])) {
                 abort(403, 'No autorizado para responder comentarios.');
             }
         }

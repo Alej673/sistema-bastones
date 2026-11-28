@@ -25,14 +25,14 @@
             <p>Hola, tienes una nueva notificación desde la página web de <strong>Arte Titi_Val</strong>.</p>
             
             <div class="data-box">
-                <div class="data-row"><strong>Remitente:</strong> {{ $datos['nombre'] }}</div>
-                <div class="data-row"><strong>Correo:</strong> <a href="mailto:{{ $datos['correo'] }}">{{ $datos['correo'] }}</a></div>
-                <div class="data-row"><strong>Teléfono:</strong> {{ $datos['telefono'] ?? 'No proporcionado' }}</div>
-                <div class="data-row"><strong>Asunto:</strong> {{ $datos['asunto'] }}</div>
+                <div class="data-row"><strong>Remitente:</strong> {{ $datos['nombre'] ?? 'Sin nombre' }}</div>
+                <div class="data-row"><strong>Correo:</strong> <a href="mailto:{{ $datos['correo'] ?? '' }}">{{ $datos['correo'] ?? 'No proporcionado' }}</a></div>
+                <div class="data-row"><strong>Teléfono:</strong> {{ ($datos['telefono'] ?? '') !== '' ? $datos['telefono'] : 'No proporcionado' }}</div>
+                <div class="data-row"><strong>Asunto:</strong> {{ $datos['asunto'] ?? 'Sin asunto' }}</div>
             </div>
 
             <h3 style="color: #1b0f28; margin-bottom: 5px;">Detalle del Mensaje:</h3>
-            <div class="message-box">{{ $datos['mensaje'] }}</div>
+            <div class="message-box">{{ $datos['mensaje'] ?? '' }}</div>
         </div>
 
         <div class="footer">

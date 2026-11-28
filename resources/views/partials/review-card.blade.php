@@ -21,7 +21,7 @@
                 </span>
             </button>
 
-            @if(auth()->check() && in_array(auth()->user()->role, ['admin', 'superadmin']))
+            @if(auth()->check() && in_array(auth()->user()->role, ['admin', 'super_admin']))
                 <button type="button" class="btn btn-sm btn-link text-decoration-none btn-responder"
                         data-id="{{ $comentario->id }}"
                         data-nombre="{{ $comentario->user?->name ?? 'Anónimo' }}">
