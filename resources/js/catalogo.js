@@ -10,6 +10,7 @@ const HOME_URL = document.body.dataset.homeUrl;
 
 // Número de WhatsApp del taller
 const TELEFONO_TALLER = document.body.dataset.telefono; 
+const CARGAR_MAS_URL = document.body.dataset.cargarMasUrl || '';
 
 
 // ============================================================
@@ -281,7 +282,9 @@ document.addEventListener('DOMContentLoaded', function () {
             label.textContent = 'Cargando...';
             spinner.classList.remove('d-none');
 
-            const url = new URL(CARGAR_MAS_URL); // define esta constante global, ver nota abajo
+            if (!CARGAR_MAS_URL) return;
+
+            const url = new URL(CARGAR_MAS_URL);
             url.searchParams.set('page', page);
             if (estrellas) url.searchParams.set('estrellas', estrellas);
 
@@ -886,3 +889,138 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 });
+
+// ============================================================
+// 7. NOTIFICACIONES FLASH PÚBLICAS (#public-flash)
+// ============================================================
+document.addEventListener('DOMContentLoaded', function () {
+    const flashEl = document.getElementById('public-flash');
+    if (!flashEl || typeof window.Swal === 'undefined') return;
+
+    try {
+        const flash = JSON.parse(flashEl.textContent || '{}');
+
+        if (flash.success) {
+            window.Swal.fire({
+                icon: 'success',
+                title: '¡Completado!',
+                text: flash.success,
+                confirmButtonColor: 'var(--color-lila-fuerte)',
+                background: 'var(--color-fondo-claro)',
+                color: 'var(--color-texto-principal)',
+                customClass: { popup: 'titi-modal-alert' },
+            });
+        } else if (flash.error) {
+            window.Swal.fire({
+                icon: 'error',
+                title: 'Algo salió mal',
+                text: flash.error,
+                confirmButtonColor: '#c0392b',
+                background: 'var(--color-fondo-claro)',
+                color: 'var(--color-texto-principal)',
+            });
+        } else if (Array.isArray(flash.errors) && flash.errors.length > 0) {
+            const ul = document.createElement('ul');
+            ul.className = 'text-start mb-0';
+            ul.style.color = 'var(--color-texto-mutado)';
+            ul.style.fontSize = '0.9rem';
+            flash.errors.forEach((msg) => {
+                const li = document.createElement('li');
+                li.textContent = msg;
+                ul.appendChild(li);
+            });
+
+            window.Swal.fire({
+                icon: 'warning',
+                title: 'Revisa tus datos',
+                html: ul,
+                confirmButtonColor: 'var(--color-lila-fuerte)',
+                background: 'var(--color-fondo-claro)',
+                color: 'var(--color-texto-principal)',
+            });
+        }
+    } catch (err) {
+        console.error('Error leyendo notificaciones flash:', err);
+    }
+});
+
+// ============================================================
+// 8. FORMULARIO DE CONTACTO (reCAPTCHA v3 en producción)
+// ============================================================
+document.addEventListener('DOMContentLoaded', function () {
+    const formContacto = document.getElementById('contacto-form');
+    if (!formContacto) return;
+
+    formContacto.addEventListener('submit', function (e) {
+        const siteKey = this.dataset.recaptchaSiteKey;
+        if (!siteKey) return; // En local/staging envía nativamente
+
+        e.preventDefault();
+        const form = this;
+        const action = form.dataset.recaptchaAction || 'contacto';
+
+        if (typeof window.grecaptcha === 'undefined') {
+            form.submit();
+            return;
+        }
+
+        window.grecaptcha.ready(function () {
+            try {
+                window.grecaptcha.execute(siteKey, { action })
+                    .then(function (token) {
+                        const inputToken = document.getElementById('g-recaptcha-response');
+                        if (inputToken) inputToken.value = token;
+                        form.submit();
+                    })
+                    .catch(function () {
+                        form.submit();
+                    });
+            } catch (err) {
+                form.submit();
+            }
+        });
+    });
+});
+
+// ============================================================
+// 9. DASHBOARD DE CLIENTE (Mis Pedidos)
+// ============================================================
+window.verDetallePendiente = function (id) {
+    if (typeof window.Swal === 'undefined') return;
+    const idFormateado = String(id).padStart(4, '0');
+    const numeroTaller = TELEFONO_TALLER || '593999856725';
+    const mensajeWa = encodeURIComponent(`Hola, quisiera consultar el estado de mi solicitud web RQ-${idFormateado}.`);
+
+    window.Swal.fire({
+        title: '¡Cotización en Proceso!',
+        html: `
+            <div style="text-align: center;">
+                <p style="color: var(--color-texto-principal); font-size: 0.95rem; margin-bottom: 10px;">
+                    Tu solicitud <strong>RQ-${idFormateado}</strong> está siendo evaluada por nuestro taller.
+                </p>
+                <p style="color: var(--color-texto-mutado); font-size: 0.85rem; margin-bottom: 25px;">
+                    Aún no hemos establecido el precio final. Si deseas acelerar el proceso o darnos más detalles, contáctanos:
+                </p>
+                <a href="https://wa.me/${numeroTaller}?text=${mensajeWa}"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   style="background-color: #25D366; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block; box-shadow: 0 4px 10px rgba(37, 211, 102, 0.3);">
+                    <i class="bi bi-whatsapp me-1"></i> Hablar por WhatsApp
+                </a>
+            </div>
+        `,
+        icon: 'info',
+        showConfirmButton: false,
+        showCloseButton: true,
+        background: 'rgba(255, 255, 255, 0.98)',
+        backdrop: 'rgba(107, 47, 163, 0.2)',
+    });
+};
+
+window.contactarWhatsappPedido = function (id) {
+    const idFormateado = String(id).padStart(4, '0');
+    const numeroTaller = TELEFONO_TALLER || '593999856725';
+    const mensajeWa = encodeURIComponent(`Hola taller, tengo una consulta sobre mi solicitud/pedido RQ-${idFormateado}`);
+
+    window.open(`https://wa.me/${numeroTaller}?text=${mensajeWa}`, '_blank', 'noopener');
+};

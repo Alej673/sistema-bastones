@@ -80,6 +80,19 @@ document.addEventListener('DOMContentLoaded', function () {
     // =======================================================
     // 3. GUARDAR LA COTIZACIÓN RÁPIDA (BYPASS)
     // =======================================================
+    function notificarAlertaRapida(contenido, titulo = 'Atención', tipo = 'warning') {
+        if (typeof window.mostrarAlerta === 'function') {
+            window.mostrarAlerta(contenido, titulo, tipo);
+            return;
+        }
+        const texto = Array.isArray(contenido) ? contenido.join('\n') : contenido;
+        if (typeof window.Swal !== 'undefined') {
+            window.Swal.fire(titulo, texto, tipo === 'danger' ? 'error' : tipo);
+            return;
+        }
+        window.alert(`${titulo}: ${texto}`);
+    }
+
     $('#btnGuardarCotizacionRapida').on('click', function (e) {
         e.preventDefault();
 
@@ -94,7 +107,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // Validación básica
         const precioNum = parseFloat(precio);
         if (!cliente || !concepto || isNaN(precioNum) || precioNum <= 0) {
-            mostrarAlerta('Por favor llena los campos obligatorios con valores válidos.', 'Faltan campos', 'warning');
+            notificarAlertaRapida('Por favor llena los campos obligatorios con valores válidos.', 'Faltan campos', 'warning');
             return;
         }
 
@@ -108,12 +121,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const maxMb = 8; // Elevado a 8MB
 
             if (!tiposPermitidos.includes(file.type)) {
-                mostrarAlerta('Solo se permiten imágenes en formato JPG, PNG o WEBP.', 'Formato no permitido', 'warning');
+                notificarAlertaRapida('Solo se permiten imágenes en formato JPG, PNG o WEBP.', 'Formato no permitido', 'warning');
                 return;
             }
 
             if (file.size > maxMb * 1024 * 1024) {
-                mostrarAlerta(`La imagen seleccionada pesa ${(file.size / (1024 * 1024)).toFixed(2)} MB. El límite máximo permitido es de ${maxMb} MB.`, 'Archivo demasiado pesado', 'warning');
+                notificarAlertaRapida(`La imagen seleccionada pesa ${(file.size / (1024 * 1024)).toFixed(2)} MB. El límite máximo permitido es de ${maxMb} MB.`, 'Archivo demasiado pesado', 'warning');
                 return;
             }
         }
@@ -159,8 +172,16 @@ document.addEventListener('DOMContentLoaded', function () {
             },
             error: function (xhr) {
                 console.error(xhr.responseText);
-                Swal.fire('Error', 'Ocurrió un problema al guardar la cotización.', 'error');
                 btn.prop('disabled', false).html(textoOriginal);
+
+                const errores = xhr.responseJSON?.errors
+                    ? Object.values(xhr.responseJSON.errors).flat()
+                    : null;
+                const mensaje = errores && errores.length > 0
+                    ? errores
+                    : (xhr.responseJSON?.message || 'Ocurrió un problema al guardar la cotización.');
+
+                notificarAlertaRapida(mensaje, 'Error al guardar', 'danger');
             }
         });
     });

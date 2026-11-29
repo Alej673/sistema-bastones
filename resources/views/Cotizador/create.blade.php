@@ -672,16 +672,6 @@
         rutas: {
             buscarLanas: "{{ route('lanas.buscar') }}",
             buscarCortinas: "{{ route('cortinas.buscar') }}",
-            buscarCintas: "{{ route('cintas.buscar') }}"
-        }
-    };
-</script>
-
-<script>
-    window.KardexConfig = {
-        rutas: {
-            buscarLanas: "{{ route('lanas.buscar') }}",
-            buscarCortinas: "{{ route('cortinas.buscar') }}",
             buscarCintas: "{{ route('cintas.buscar') }}",
             // Agregamos la ruta para buscar las solicitudes web
             buscarSolicitudes: "{{ route('admin.solicitudes.pendientes') }}" 

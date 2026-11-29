@@ -19,7 +19,12 @@
         <h1 class="brand-title">Crear Cuenta</h1>
         <p class="brand-subtitle">Únete para cotizar tus diseños</p>
 
-        <form method="POST" action="{{ route('register') }}" id="register-form">
+        <form method="POST"
+              action="{{ route('register') }}"
+              id="register-form"
+              data-auth-submit="1"
+              data-recaptcha-site-key="{{ app()->environment('production') ? config('services.recaptcha.site_key') : '' }}"
+              data-recaptcha-action="register">
             @csrf
             <input type="hidden" name="recaptcha_token" id="recaptcha_token">
 
@@ -53,7 +58,7 @@
                 <div class="input-group">
                     <span class="input-icon"><i class="fa-solid fa-lock"></i></span>
                     <input type="password" class="form-control @error('password') is-invalid @enderror" id="password" name="password" placeholder="••••••••">
-                    <button type="button" class="toggle-password" onclick="togglePassword('password', 'toggle-icon-password')">
+                    <button type="button" class="toggle-password" data-toggle-password="password" data-toggle-icon="toggle-icon-password">
                         <i class="fa-solid fa-eye" id="toggle-icon-password"></i>
                     </button>
                 </div>
@@ -68,7 +73,7 @@
                 <div class="input-group">
                     <span class="input-icon"><i class="fa-solid fa-lock"></i></span>
                     <input type="password" class="form-control" id="password_confirmation" name="password_confirmation" placeholder="••••••••">
-                    <button type="button" class="toggle-password" onclick="togglePassword('password_confirmation', 'toggle-icon-password-confirm')">
+                    <button type="button" class="toggle-password" data-toggle-password="password_confirmation" data-toggle-icon="toggle-icon-password-confirm">
                         <i class="fa-solid fa-eye" id="toggle-icon-password-confirm"></i>
                     </button>
                 </div>
@@ -100,75 +105,6 @@
         </form>
     </div>
 
-    <script>
-        function togglePassword(inputId, iconId) {
-            const input = document.getElementById(inputId);
-            const icon = document.getElementById(iconId);
-            const isPassword = input.type === 'password';
-            input.type = isPassword ? 'text' : 'password';
-            icon.classList.toggle('fa-eye');
-            icon.classList.toggle('fa-eye-slash');
-        }
-    </script>
-
-    <script>
-        const registerForm = document.getElementById('register-form');
-        const submitBtn = registerForm.querySelector('.btn-submit');
-        const submitBtnHtml = submitBtn ? submitBtn.innerHTML : '';
-
-        // Restaura el botón si el usuario vuelve atrás con el navegador
-        window.addEventListener('pageshow', function (e) {
-            if (e.persisted && submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = submitBtnHtml;
-                registerForm.dataset.submitting = '';
-            }
-        });
-
-        registerForm.addEventListener('submit', function (event) {
-            event.preventDefault();
-            const form = this;
-
-            // Evita envíos duplicados (clic doble o Enter repetido)
-            if (form.dataset.submitting === '1') return;
-            form.dataset.submitting = '1';
-
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = 'Verificando... <i class="fa-solid fa-spinner fa-spin"></i>';
-            }
-
-            @if(app()->environment('production'))
-                // ===== PRODUCCIÓN: validar con Google =====
-                const siteKey = "{{ config('services.recaptcha.site_key') }}";
-
-                if (typeof grecaptcha === 'undefined') {
-                    console.warn('reCAPTCHA no cargó a tiempo. Procediendo al envío.');
-                    form.submit();
-                    return;
-                }
-
-                grecaptcha.ready(function () {
-                    try {
-                        grecaptcha.execute(siteKey, { action: 'register' })
-                            .then(function (token) {
-                                document.getElementById('recaptcha_token').value = token;
-                                form.submit();
-                            })
-                            .catch(function (error) {
-                                console.error('Error al ejecutar reCAPTCHA:', error);
-                                form.submit();
-                            });
-                    } catch (e) {
-                        console.warn('reCAPTCHA error síncrono:', e);
-                        form.submit();
-                    }
-                });
-            @else
-                // ===== LOCAL / LARAGON: bypass =====
-                setTimeout(() => form.submit(), 300);
-            @endif
-        });
-    </script>
+    @vite(['resources/js/app.js'])
 </body>
 </html>

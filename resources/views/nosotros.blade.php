@@ -4,69 +4,6 @@
 @section('title', 'Nuestra Historia | Confección de Bastones en Quito | Arte Titi_Val')
 @section('meta_description', 'Conoce la historia de Arte Titi_Val, taller artesanal en Quito dedicado a la confección a mano de bastones para cachiporreras, lazos y accesorios personalizados.')
 
-@push('css')
-<style>
-/* ... (mantén tus estilos CSS exactos aquí) ... */
-<style>
-    /* Estilos exclusivos para el Hero con Video */
-    .hero-video-container {
-        position: relative;
-        height: 60vh;
-        min-height: 400px;
-        overflow: hidden;
-        background-color: #1b0f28; /* Color de respaldo por si el video tarda en cargar */
-    }
-    .hero-video {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        min-width: 100%;
-        min-height: 100%;
-        width: auto;
-        height: auto;
-        transform: translateX(-50%) translateY(-50%);
-        object-fit: cover;
-        z-index: 0;
-        opacity: 0.5; /* Lo oscurecemos al 50% para que las letras blancas resalten perfectamente */
-    }
-    .hero-content {
-        position: relative;
-        z-index: 1;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        text-align: center;
-        color: white;
-        padding: 0 20px;
-    }
-    /* Tarjetas de valores */
-    .value-card {
-        border-radius: 15px;
-        background-color: #f8f9fa;
-        border: 1px solid rgba(157, 92, 224, 0.1);
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-    .value-card:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 10px 20px rgba(0,0,0,0.08) !important;
-    }
-    .icon-circle {
-        width: 70px;
-        height: 70px;
-        background-color: #eaddff;
-        color: var(--color-lila-fuerte);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 2rem;
-        margin: 0 auto 20px;
-    }
-</style>
-@endpush
-
 @section('content')
 <!-- 1. HERO CON VIDEO -->
 <section class="hero-video-container">

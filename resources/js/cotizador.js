@@ -240,6 +240,8 @@ function mostrarAlerta(contenido, titulo = 'Faltan campos obligatorios', tipo = 
     modal.show();
 }
 
+window.mostrarAlerta = mostrarAlerta;
+
 // =======================================================
 // 4.1 VALIDACIÓN: MATERIAL NUEVO SIN TIPO DE CINTA
 // =======================================================

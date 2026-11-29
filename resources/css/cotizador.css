@@ -6,10 +6,6 @@
 /* --------------------------------------------------------------------------
    0. BASE
    -------------------------------------------------------------------------- */
-body, main, .content-wrapper, .container-fluid {
-    background-color: var(--bg-base) !important;
-}
-
 .dark-glass-cotizador {
     color: var(--text-main);
     min-height: 100vh;
@@ -344,17 +340,11 @@ body, main, .content-wrapper, .container-fluid {
 
     #cuerpoTablaImpacto span { font-size: 0.68rem; }
     #panelExportar .btn { font-size: 0.82rem; padding: 0.45rem 0.6rem; }
-    .h3 { font-size: 1.1rem; }
-    .col-lg-5 { margin-bottom: 1rem; }
+    .dark-glass-cotizador .col-lg-5 { margin-bottom: 1rem; }
 
     .dark-glass-cotizador {
         padding: 12px 4px !important;
         border-radius: 0 !important;
-    }
-
-    body, main, .content-wrapper, .container-fluid, .container {
-        padding-left: 0 !important;
-        padding-right: 0 !important;
         overflow-x: hidden;
     }
 

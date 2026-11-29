@@ -61,7 +61,8 @@
 </head>
 <body data-csrf="{{ csrf_token() }}" 
       data-home-url="{{ url('/') }}" 
-      data-telefono="{{ $numeroLimpio }}">
+      data-telefono="{{ $numeroLimpio }}"
+      data-cargar-mas-url="{{ route('comentarios.cargar-mas') }}">
 
     <!-- NAVBAR -->
     <nav class="navbar">
@@ -245,10 +246,8 @@
                             <!-- El enlace wa.me abre directamente WhatsApp con el número estandarizado -->
                             <a href="https://wa.me/{{ $numeroLimpio }}" 
                             target="_blank" 
-                            class="text-decoration-none" 
-                            style="color: #adb5bd; transition: 0.3s;" 
-                            onmouseover="this.style.color='#25D366'" 
-                            onmouseout="this.style.color='#adb5bd'">
+                            rel="noopener noreferrer"
+                            class="text-decoration-none footer-contact-link footer-contact-link--whatsapp">
                                 {{ $telefonoTaller }}
                             </a>
                         </li>
@@ -256,10 +255,7 @@
                             {{-- Nuevo: link directo al formulario de contacto/quejas --}}
                             <i class="fa-solid fa-envelope me-2" style="color: var(--color-lila-fuerte);"></i>
                             <a href="{{ route('contacto') }}" 
-                            class="text-decoration-none" 
-                            style="color: #adb5bd; transition: 0.3s;" 
-                            onmouseover="this.style.color='#fff'" 
-                            onmouseout="this.style.color='#adb5bd'">
+                            class="text-decoration-none footer-contact-link footer-contact-link--mail">
                                 Formulario de Contacto
                             </a>
                         </li>
@@ -306,100 +302,22 @@
         </div>
     </footer>
 
-    <!-- Estilos puntuales del footer (hover consistente en Enlaces Rápidos) -->
-    <style>
-        .footer-links .footer-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            color: #adb5bd;
-            text-decoration: none;
-            transition: color 0.25s ease, transform 0.25s ease;
-        }
-        .footer-links .footer-link-icon {
-            font-size: 0.7rem;
-            color: var(--color-oro);
-            transition: transform 0.25s ease;
-        }
-        .footer-links .footer-link:hover {
-            color: #ffffff;
-            transform: translateX(4px);
-        }
-        .footer-links .footer-link:hover .footer-link-icon {
-            transform: translateX(2px);
-        }
-    </style>
-
     <!-- Scripts de Bootstrap y tuyos -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<!-- Importamos SweetAlert2 si no estaba en public.blade.php -->
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Importamos SweetAlert2 si no estaba en public.blade.php -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/compressorjs/1.2.1/compressor.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/compressorjs/1.2.1/compressor.min.js"></script>
 
-<script>
-    const CARGAR_MAS_URL = "{{ route('comentarios.cargar-mas') }}";
-</script>
+    <script type="application/json" id="public-flash">@json([
+        'success' => session('success'),
+        'error' => session('error'),
+        'errors' => $errors->all(),
+    ])</script>
 
     @vite(['resources/js/catalogo.js'])
     @stack('js')
 
-@include('catalogo.partials.modal-consulta')
-
-<!-- Notificaciones Flash del Sistema Interno (Laravel Session) -->
-@if (session('success'))
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        Swal.fire({
-            icon: 'success',
-            title: '¡Completado!',
-            text: '{{ session('success') }}',
-            confirmButtonColor: 'var(--color-lila-fuerte)',
-            background: 'var(--color-fondo-claro)',
-            color: 'var(--color-texto-principal)',
-            customClass: { popup: 'titi-modal-alert' }
-        });
-    });
-</script>
-@endif
-
-@if (session('error'))
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        Swal.fire({
-            icon: 'error',
-            title: 'Algo salió mal',
-            text: '{{ session('error') }}',
-            confirmButtonColor: '#c0392b',
-            background: 'var(--color-fondo-claro)',
-            color: 'var(--color-texto-principal)'
-        });
-    });
-</script>
-@endif
-
-<!-- Errores de Validación de Laravel ($errors) -->
-@if ($errors->any())
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Revisa tus datos',
-            html: `
-                <ul class="text-start mb-0" style="color: var(--color-texto-mutado); font-size: 0.9rem;">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            `,
-            confirmButtonColor: 'var(--color-lila-fuerte)',
-            background: 'var(--color-fondo-claro)',
-            color: 'var(--color-texto-principal)'
-        });
-    });
-</script>
-
-
-@endif
+    @include('catalogo.partials.modal-consulta')
 </body>
 </html>

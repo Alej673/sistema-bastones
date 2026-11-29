@@ -113,7 +113,7 @@
 
                                         <!-- 2. Lógica de Botones Condicionales -->
                                         @if($pedido->estado === 'pendiente')
-                                            <button class="btn btn-sm btn-ver-mas" onclick="verDetallePendiente('{{ $pedido->id }}')">
+                                            <button type="button" class="btn btn-sm btn-ver-mas" onclick="verDetallePendiente('{{ $pedido->id }}')">
                                                 <i class="bi bi-eye"></i> Ver Estado
                                             </button>
                                         @else
@@ -131,7 +131,7 @@
                                         @endif
 
                                         <!-- 3. NUEVO BOTÓN: WhatsApp Persistente -->
-                                        <button onclick="contactarWhatsappPedido('{{ $pedido->id }}')" 
+                                        <button type="button" onclick="contactarWhatsappPedido('{{ $pedido->id }}')"
                                         class="btn btn-sm text-success d-inline-flex align-items-center justify-content-center shadow-sm" 
                                         style="background-color: #dcfce7; width: 32px; height: 32px; border-radius: 50%; border: 1px solid #bbf7d0; padding: 0;" 
                                         title="Contactar al taller por WhatsApp">
@@ -156,51 +156,4 @@
         </div>
     </div>
 </div>
-
-@push('js')
-<script>
-    function verDetallePendiente(id) {
-        const idFormateado = String(id).padStart(4, '0');
-        const numeroTaller = document.body.dataset.telefono;
-        const mensajeWa = encodeURIComponent(`Hola, quisiera consultar el estado de mi solicitud web RQ-${idFormateado}.`);
-
-        Swal.fire({
-            title: '¡Cotización en Proceso!',
-            html: `
-                <div style="text-align: center;">
-                    <p style="color: var(--color-texto-principal); font-size: 0.95rem; margin-bottom: 10px;">
-                        Tu solicitud <strong>RQ-${idFormateado}</strong> está siendo evaluada por nuestro taller.
-                    </p>
-                    <p style="color: var(--color-texto-mutado); font-size: 0.85rem; margin-bottom: 25px;">
-                        Aún no hemos establecido el precio final. Si deseas acelerar el proceso o darnos más detalles, contáctanos:
-                    </p>
-                    <a href="https://wa.me/${numeroTaller}?text=${mensajeWa}"
-                       target="_blank"
-                       style="background-color: #25D366; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block; box-shadow: 0 4px 10px rgba(37, 211, 102, 0.3);">
-                        <i class="bi bi-whatsapp me-1"></i> Hablar por WhatsApp
-                    </a>
-                </div>
-            `,
-            icon: 'info',
-            showConfirmButton: false,
-            showCloseButton: true,
-            background: 'rgba(255, 255, 255, 0.98)',
-            backdrop: `rgba(107, 47, 163, 0.2)`
-        });
-    }
-    
-    function contactarWhatsappPedido(id) {
-        const idFormateado = String(id).padStart(4, '0');
-        
-        // Capturamos el número directamente del body (como lo tienes configurado)
-        // Si por alguna razón falla, tiene el de fallback de tu mamá
-        const numeroTaller = document.body.dataset.telefono || '593999856725';
-        
-        const mensajeWa = encodeURIComponent(`Hola taller, tengo una consulta sobre mi solicitud/pedido RQ-${idFormateado}`);
-        
-        // Abrimos la pestaña de WhatsApp
-        window.open(`https://wa.me/${numeroTaller}?text=${mensajeWa}`, '_blank');
-    }
-</script>
-@endpush
 @endsection

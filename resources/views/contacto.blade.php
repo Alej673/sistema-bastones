@@ -23,7 +23,11 @@
                 <h4 class="fw-bold mb-4" style="color: #4a148c;">Envíanos tu reporte</h4>
                 
                 <!-- Form con id para el hook de reCAPTCHA v3 -->
-                <form id="contacto-form" action="{{ route('contacto.enviar') }}" method="POST">
+                <form id="contacto-form"
+                      action="{{ route('contacto.enviar') }}"
+                      method="POST"
+                      data-recaptcha-site-key="{{ app()->environment('production') ? config('services.recaptcha.site_key') : '' }}"
+                      data-recaptcha-action="contacto">
                     @csrf
                     <div class="row g-4">
                         <div class="col-md-12">
@@ -118,7 +122,7 @@
                         }
                     @endphp
                     
-                    <a href="https://wa.me/{{ $numeroLimpio }}" target="_blank" class="btn rounded-pill w-100 shadow-sm" style="background-color: #25D366; color: white; font-weight: bold; padding: 12px; transition: transform 0.2s ease;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
+                    <a href="https://wa.me/{{ $numeroLimpio }}" target="_blank" rel="noopener noreferrer" class="btn rounded-pill w-100 shadow-sm btn-contacto-wa">
                         <i class="fa-brands fa-whatsapp fs-5 me-2 align-middle"></i> Chatear por WhatsApp
                     </a>
                 </div>
@@ -135,35 +139,4 @@
     <!-- Cargamos la API de Google reCAPTCHA v3 solo en producción -->
     <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}" async defer></script>
 @endif
-
-<script>
-    document.getElementById('contacto-form').addEventListener('submit', function (e) {
-        const form = this;
-
-        @if(app()->environment('production'))
-        // Frenamos el envío nativo: primero necesitamos el token de Google
-        e.preventDefault();
-
-        if (typeof grecaptcha === 'undefined') {
-            form.submit();
-            return;
-        }
-
-        grecaptcha.ready(function () {
-            try {
-                grecaptcha.execute('{{ config('services.recaptcha.site_key') }}', { action: 'contacto' })
-                    .then(function (token) {
-                        document.getElementById('g-recaptcha-response').value = token;
-                        form.submit();
-                    })
-                    .catch(function () {
-                        form.submit();
-                    });
-            } catch (err) {
-                form.submit();
-            }
-        });
-        @endif
-    });
-</script>
 @endpush

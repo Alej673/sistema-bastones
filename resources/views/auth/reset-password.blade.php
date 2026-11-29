@@ -41,7 +41,7 @@
                 <div class="input-group">
                     <span class="input-icon"><i class="fa-solid fa-lock"></i></span>
                     <input type="password" class="form-control @error('password') is-invalid @enderror" id="password" name="password" required placeholder="••••••••">
-                    <button type="button" class="toggle-password" onclick="togglePassword('password', 'toggle-icon-1')">
+                    <button type="button" class="toggle-password" data-toggle-password="password" data-toggle-icon="toggle-icon-1">
                         <i class="fa-solid fa-eye" id="toggle-icon-1"></i>
                     </button>
                 </div>
@@ -56,7 +56,7 @@
                 <div class="input-group">
                     <span class="input-icon"><i class="fa-solid fa-lock"></i></span>
                     <input type="password" class="form-control" id="password_confirmation" name="password_confirmation" required placeholder="••••••••">
-                    <button type="button" class="toggle-password" onclick="togglePassword('password_confirmation', 'toggle-icon-2')">
+                    <button type="button" class="toggle-password" data-toggle-password="password_confirmation" data-toggle-icon="toggle-icon-2">
                         <i class="fa-solid fa-eye" id="toggle-icon-2"></i>
                     </button>
                 </div>
@@ -73,16 +73,6 @@
         </form>
     </div>
 
-    <script>
-        function togglePassword(inputId, iconId) {
-            const input = document.getElementById(inputId);
-            const icon = document.getElementById(iconId);
-            const isPassword = input.type === 'password';
-            input.type = isPassword ? 'text' : 'password';
-            icon.classList.toggle('fa-eye');
-            icon.classList.toggle('fa-eye-slash');
-        }
-    </script>
-
+    @vite(['resources/js/app.js'])
 </body>
 </html>

@@ -7,8 +7,6 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
     @vite(['resources/css/auth-neumorphism.css'])
-    <!-- Script de Google reCAPTCHA v3 -->
-    <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}" async defer></script>
 </head>
 <body>
 
@@ -17,7 +15,12 @@
         <h1 class="brand-title">Arte Titi_Val</h1>
         <p class="brand-subtitle">Portal de Clientes y Taller</p>
 
-        <form id="login-form" method="POST" action="{{ route('login') }}">
+        <form id="login-form"
+              method="POST"
+              action="{{ route('login') }}"
+              data-auth-submit="1"
+              data-recaptcha-site-key="{{ app()->environment('production') ? config('services.recaptcha.site_key') : '' }}"
+              data-recaptcha-action="login">
             @csrf
             <input type="hidden" name="recaptcha_token" id="recaptcha_token">
 
@@ -37,7 +40,7 @@
                 <div class="input-group">
                     <span class="input-icon"><i class="fa-solid fa-lock"></i></span>
                     <input type="password" class="form-control @error('password') is-invalid @enderror" id="password" name="password" placeholder="••••••••">
-                    <button type="button" class="toggle-password" onclick="togglePassword()">
+                    <button type="button" class="toggle-password" data-toggle-password="password" data-toggle-icon="toggle-icon">
                         <i class="fa-solid fa-eye" id="toggle-icon"></i>
                     </button>
                 </div>
@@ -102,76 +105,7 @@
     <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}" async defer></script>
 @endif
 
-<script>
-    function togglePassword() {
-        const input = document.getElementById('password');
-        const icon = document.getElementById('toggle-icon');
-        const isPassword = input.type === 'password';
-        input.type = isPassword ? 'text' : 'password';
-        icon.classList.toggle('fa-eye');
-        icon.classList.toggle('fa-eye-slash');
-    }
-</script>
-
-<script>
-    const loginForm = document.getElementById('login-form');
-    const submitBtn = loginForm.querySelector('.btn-submit');
-    const submitBtnHtml = submitBtn ? submitBtn.innerHTML : '';
-
-    // Restaura el botón si el usuario vuelve atrás con el navegador
-    window.addEventListener('pageshow', function (e) {
-        if (e.persisted && submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = submitBtnHtml;
-            loginForm.dataset.submitting = '';
-        }
-    });
-
-    loginForm.addEventListener('submit', function (event) {
-        event.preventDefault();
-        const form = this;
-
-        // Evita envíos duplicados (clic doble o Enter repetido)
-        if (form.dataset.submitting === '1') return;
-        form.dataset.submitting = '1';
-
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = 'Verificando... <i class="fa-solid fa-spinner fa-spin"></i>';
-        }
-
-        @if(app()->environment('production'))
-            // ===== PRODUCCIÓN: validar con Google =====
-            const siteKey = "{{ config('services.recaptcha.site_key') }}";
-
-            if (typeof grecaptcha === 'undefined') {
-                console.warn('reCAPTCHA no cargó; se envía sin token.');
-                form.submit();
-                return;
-            }
-
-            grecaptcha.ready(function () {
-                try {
-                    grecaptcha.execute(siteKey, { action: 'login' })
-                        .then(function (token) {
-                            document.getElementById('recaptcha_token').value = token;
-                            form.submit();
-                        })
-                        .catch(function (error) {
-                            console.warn('reCAPTCHA falló:', error);
-                            form.submit();
-                        });
-                } catch (e) {
-                    console.warn('reCAPTCHA error síncrono:', e);
-                    form.submit();
-                }
-            });
-        @else
-            // ===== LOCAL / LARAGON: bypass =====
-            setTimeout(() => form.submit(), 300);
-        @endif
-    });
-</script>
+@vite(['resources/js/app.js'])
 
 </body>
 </html>

@@ -40,7 +40,7 @@
             <!-- Botón de Cerrar Sesión -->
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <button type="submit" style="background: transparent; border: none; color: #6a1b9a; font-weight: 600; font-size: 0.9rem; cursor: pointer; text-decoration: underline; padding: 5px;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+                <button type="submit" class="btn-auth-logout-link">
                     Cerrar sesión
                 </button>
             </form>
