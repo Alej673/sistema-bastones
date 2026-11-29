@@ -309,11 +309,7 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/compressorjs/1.2.1/compressor.min.js"></script>
 
-    <script type="application/json" id="public-flash">@json([
-        'success' => session('success'),
-        'error' => session('error'),
-        'errors' => $errors->all(),
-    ])</script>
+    <script type="application/json" id="public-flash">{!! json_encode(['success' => session('success'), 'error' => session('error'), 'errors' => $errors->all()], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
 
     @vite(['resources/js/catalogo.js'])
     @stack('js')

@@ -343,10 +343,7 @@
         window.CONFIG_INVENTARIO = @json($config);
     </script>
 
-    <script type="application/json" id="inventario-flash">@json([
-        'success' => session('success'),
-        'errors' => $errors->all(),
-    ])</script>
+    <script type="application/json" id="inventario-flash">{!! json_encode(['success' => session('success'), 'errors' => $errors->all()], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @vite(['resources/js/inventario.js'])
