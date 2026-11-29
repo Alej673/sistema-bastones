@@ -3,10 +3,6 @@
    Requiere que variables.css (con el :root) se cargue ANTES que este archivo
    ========================================================================== */
 
-body, main, .content-wrapper, .container-fluid {
-    background-color: var(--bg-base) !important;
-}
-
 .dark-glass-kardex {
     color: var(--text-main);
     min-height: 100vh;
@@ -81,8 +77,9 @@ body, main, .content-wrapper, .container-fluid {
     background-color: rgba(147, 51, 234, 0.16) !important;
 }
 
-.text-dark { color: var(--text-main) !important; }
-.text-muted, .text-secondary { color: var(--text-muted) !important; }
+.dark-glass-kardex .text-dark { color: var(--text-main) !important; }
+.dark-glass-kardex .text-muted,
+.dark-glass-kardex .text-secondary { color: var(--text-muted) !important; }
 
 /* 3. BOTONES NEUMÓRFICOS */
 .glass-btn-primary {
@@ -239,11 +236,6 @@ body, main, .content-wrapper, .container-fluid {
     .dark-glass-kardex {
         padding: 12px 4px !important;
         border-radius: 0 !important;
-    }
-
-    body, main, .content-wrapper, .container-fluid, .container {
-        padding-left: 0 !important;
-        padding-right: 0 !important;
         overflow-x: hidden;
     }
 

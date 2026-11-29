@@ -419,3 +419,7 @@
         padding-bottom: 0.65rem !important;
     }
 }
+
+.btn-limite-alcanzado {
+    opacity: 0.45;
+}

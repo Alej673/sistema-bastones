@@ -258,29 +258,20 @@
     cursor: default;
 }
 
-.card-kpi:hover {
-    transform: translateY(-3px);
-    box-shadow: 8px 8px 18px var(--shadow-dark), -6px -6px 14px rgba(255, 255, 255, 0.4) !important;
+.card-kpi.kpi-clickable {
+    cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .card-kpi:hover {
+        transform: translateY(-3px);
+        box-shadow: 8px 8px 18px var(--shadow-dark), -6px -6px 14px rgba(255, 255, 255, 0.4) !important;
+    }
 }
 
 /* =========================================
    BOTONES DE ACCIÓN EN TABLA (Ver / Nota / Receta)
    ========================================= */
-.btn-ver-detalle,
-.btn-accion-secundaria,
-.btn-accion {
-    width: 34px;
-    height: 34px;
-    padding: 0 !important;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px !important;
-    font-size: 0.95rem;
-    line-height: 1;
-    /* Transiciones más suaves para el hover */
-    transition: all 0.2s ease-in-out;
-}
 
 /* --- Ver Detalle (Fondo Celeste Suave) --- */
 .btn-ver-detalle {
@@ -348,6 +339,7 @@
     border-radius: 8px !important;
     font-size: 0.95rem;
     line-height: 1;
+    text-decoration: none;
     transition: all 0.2s ease-in-out;
 }
 
@@ -441,38 +433,6 @@
     padding: 0.45em 0.85em;
     letter-spacing: 0.3px;
     flex-shrink: 0;
-}
-
-.btn-neu-glow {
-    background-color: var(--bg-base);
-    color: var(--accent-purple) !important;
-    font-weight: 700;
-    border: none;
-    border-radius: 12px;
-    padding: 8px 20px;
-    box-shadow: 4px 4px 8px var(--shadow-dark), 
-               -4px -4px 8px var(--shadow-light);
-    transition: all 0.3s ease;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    letter-spacing: 0.5px;
-}
-
-.btn-neu-glow:hover {
-    color: var(--accent-hover) !important;
-    transform: translateY(-3px);
-    box-shadow: 
-        0 0 15px var(--neon-glow),          
-        0 0 30px var(--neon-glow),          
-        6px 6px 12px var(--shadow-dark),    
-       -6px -6px 12px var(--shadow-light);  
-}
-
-.btn-neu-glow:active {
-    transform: translateY(0);
-    box-shadow: inset 4px 4px 8px var(--shadow-dark), 
-                inset -4px -4px 8px var(--shadow-light);
 }
 
 /* --- Vincular Pedido (Fondo Celeste-Verdoso, acción de sincronización) --- */

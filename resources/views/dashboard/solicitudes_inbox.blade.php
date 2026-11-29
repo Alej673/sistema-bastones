@@ -151,19 +151,6 @@
 </div>
 
 @push('js')
-<script>
-    // Reactiva la pestaña correcta al recargar la página tras paginar
-    // (Bootstrap pills no conservan estado entre recargas por defecto)
-    document.addEventListener('DOMContentLoaded', function () {
-        const params = new URLSearchParams(window.location.search);
-
-        if (params.has('gestionadas_page') && !params.has('pendientes_page')) {
-            const gestionadasTabBtn = document.getElementById('gestionadas-tab');
-            if (gestionadasTabBtn) {
-                new bootstrap.Tab(gestionadasTabBtn).show();
-            }
-        }
-    });
-</script>
+    @vite(['resources/js/app.js'])
 @endpush
 @endsection

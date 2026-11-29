@@ -69,8 +69,8 @@
     </div>
 
     <!-- 4. Producto Estrella (Popularidad Web) - AHORA ES CLICKEABLE -->
-    <div class="col-lg-3 col-md-6" style="cursor: pointer;" data-bs-toggle="offcanvas" data-bs-target="#offcanvasTop5">
-        <div class="card h-100 border-0 card-panel card-kpi" style="transition: transform 0.2s ease, box-shadow 0.2s ease;" onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 10px 20px rgba(0,0,0,0.1)';" onmouseout="this.style.transform='none'; this.style.boxShadow='none';">
+    <div class="col-lg-3 col-md-6" data-bs-toggle="offcanvas" data-bs-target="#offcanvasTop5">
+        <div class="card h-100 border-0 card-panel card-kpi kpi-clickable">
             <div class="card-body d-flex flex-column justify-content-center">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>

@@ -94,9 +94,9 @@
                     title="Ver Materiales"
                     data-id="{{ $pedido->id }}"
                     data-url="{{ route('pedidos.detalles', $pedido->id) }}">👁️</button>
-            <button class="btn btn-sm btn-accion" title="Receta Interna" onclick="window.open('{{ route('pedidos.pdf_receta', $pedido->id) }}', '_blank')">📋</button>
+            <a href="{{ route('pedidos.pdf_receta', $pedido->id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-accion" title="Receta Interna">📋</a>
         @endif
         
-        <button class="btn btn-sm btn-accion-secundaria" title="Nota de Venta" onclick="window.open('{{ route('pedidos.pdf_nota', $pedido->id) }}', '_blank')">📄</button>
+        <a href="{{ route('pedidos.pdf_nota', $pedido->id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-accion-secundaria" title="Nota de Venta">📄</a>
     </td>
 </tr>

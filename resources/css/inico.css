@@ -92,7 +92,7 @@
     overflow-x: hidden;
     padding: 4px 6px 4px 4px;
     scrollbar-width: thin;
-    scrollbar-color: rgba(var(--accent-purple-rgb), 0.35) transparent;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .lista-alertas-scroll::-webkit-scrollbar {
@@ -104,12 +104,12 @@
 }
 
 .lista-alertas-scroll::-webkit-scrollbar-thumb {
-    background-color: rgba(var(--accent-purple-rgb), 0.35);
+    background-color: var(--scrollbar-thumb);
     border-radius: 10px;
 }
 
 .lista-alertas-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(var(--accent-purple-rgb), 0.55);
+    background-color: var(--scrollbar-thumb-hover);
 }
 
 .alert-item {
@@ -148,41 +148,7 @@
    BOTONES INTERACTIVOS Y HOVERS NEUMÓRFICOS (CORREGIDOS)
    ========================================================================== */
 
-/* 1. Botón "Ver Todos" (Se queda con el efecto Neón que te gustó) */
-.btn-neu-glow {
-    background-color: var(--bg-base);
-    color: var(--accent-purple) !important;
-    font-weight: 700;
-    border: none;
-    border-radius: 12px;
-    padding: 8px 20px;
-    box-shadow: 4px 4px 8px var(--shadow-dark), 
-               -4px -4px 8px var(--shadow-light);
-    transition: all 0.3s ease;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    letter-spacing: 0.5px;
-}
-
-.btn-neu-glow:hover {
-    color: var(--accent-hover) !important;
-    transform: translateY(-3px);
-    box-shadow: 
-        0 0 15px var(--neon-glow),          
-        0 0 30px var(--neon-glow),          
-        6px 6px 12px var(--shadow-dark),    
-       -6px -6px 12px var(--shadow-light);  
-}
-
-.btn-neu-glow:active {
-    transform: translateY(0);
-    box-shadow: inset 4px 4px 8px var(--shadow-dark), 
-                inset -4px -4px 8px var(--shadow-light);
-}
-
-
-/* 2. Botón "Arreglar a 0" (Alerta Amarilla) */
+/* 1. Botón "Arreglar a 0" (Alerta Amarilla) */
 .btn-neu-warning {
     background-color: var(--bg-base);
     color: #d97706 !important;

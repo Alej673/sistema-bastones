@@ -190,7 +190,7 @@
                                     <span class="alert-item-title">{{ $alerta->nombre }}</span>
                                     <span class="badge bg-danger text-white mt-1">Saldo: {{ $alerta->stock_actual }}</span>
                                 </div>
-                                <button onclick="arreglarStock({{ $alerta->id }})" class="btn-neu-warning">
+                                <button type="button" data-action="arreglar-stock" data-id="{{ $alerta->id }}" class="btn-neu-warning">
                                     Arreglar a 0
                                 </button>
                             </div>
@@ -218,7 +218,7 @@
                                     <span class="alert-item-title">{{ $huerfano['nombre_material'] }}</span>
                                     <span class="alert-item-subtitle">En Pedido #{{ str_pad($huerfano['pedido_id'], 4, '0', STR_PAD_LEFT) }}</span>
                                 </div>
-                                <button onclick="descartarHuerfano({{ $huerfano['detalle_id'] }})" class="btn-neu-close" title="Ignorar esta alerta">
+                                <button type="button" data-action="descartar-huerfano" data-id="{{ $huerfano['detalle_id'] }}" class="btn-neu-close" title="Ignorar esta alerta">
                                     &times;
                                 </button>
                             </div>
@@ -271,9 +271,9 @@
 <!-- MODAL: Desglose Financiero Referencial -->
 <div class="modal fade" id="modalFinanciero" tabindex="-1" aria-labelledby="modalFinancieroLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border-radius: 16px; border: none; background-color: var(--bg-base); box-shadow: 0 8px 24px rgba(59, 7, 100, 0.15);">
+        <div class="modal-content modal-neu-content">
 
-            <div class="modal-header pb-0 border-0" style="background-color: transparent;">
+            <div class="modal-header pb-0 border-0 bg-transparent">
                 <h5 class="modal-title fw-bold" id="modalFinancieroLabel" style="color: var(--text-main);">
                     <i class="fa-solid fa-chart-pie me-2" style="color: var(--accent-purple);"></i> Desglose Estimado de {{ $nombreMes }}
                 </h5>
@@ -283,7 +283,7 @@
             <div class="modal-body pt-4">
 
                 <!-- Ingresos Brutos -->
-                <div class="d-flex justify-content-between align-items-center mb-3 p-3 rounded" style="background-color: var(--bg-base); box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light); border-radius: 12px;">
+                <div class="d-flex justify-content-between align-items-center mb-3 p-3 modal-neu-inset">
                     <div>
                         <span class="d-block" style="color: var(--text-muted); font-size: 0.85rem;">Ingresos Estimados (Ventas Totales)</span>
                         <strong class="fs-5" style="color: var(--text-main);">${{ number_format($ingresosMes, 2) }}</strong>
@@ -294,7 +294,7 @@
                 <!-- Desglose: Insumos vs Mano de Obra -->
                 <div class="row g-2 mb-3">
                     <div class="col-6">
-                        <div class="p-3 rounded h-100" style="background-color: var(--bg-base); box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light); border-radius: 12px;">
+                        <div class="p-3 h-100 modal-neu-inset">
                             <span class="d-block mb-1" style="font-size: 0.80rem; font-weight: 600; color: var(--color-error);">
                                 <i class="fa-solid fa-boxes-packing me-1"></i> Costo Insumos
                             </span>
@@ -303,7 +303,7 @@
                     </div>
 
                     <div class="col-6">
-                        <div class="p-3 rounded h-100" style="background-color: var(--bg-base); box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light); border-radius: 12px;">
+                        <div class="p-3 h-100 modal-neu-inset">
                             <span class="d-block mb-1" style="font-size: 0.80rem; font-weight: 600; color: #16a34a;">
                                 <i class="fa-solid fa-hand-holding-dollar me-1"></i> Margen / Mano de Obra
                             </span>
@@ -313,7 +313,7 @@
                 </div>
 
                 <!-- Nota Aclaratoria Técnica -->
-                <div class="alert mt-4 mb-0" style="background-color: var(--bg-base); box-shadow: inset 3px 3px 6px var(--shadow-dark), inset -3px -3px 6px var(--shadow-light); color: var(--text-muted); font-size: 0.8rem; border-radius: 10px; border: none;">
+                <div class="alert mt-4 mb-0 modal-neu-note">
                     <i class="fa-solid fa-triangle-exclamation me-1" style="color: #d97706;"></i>
                     <strong style="color: var(--text-main);">Nota Metodológica:</strong> Este es un cálculo referencial de flujo de caja. Para ensamblajes, el margen se calcula restando el costo exacto de materiales al precio final (incluyendo diseños). Para manufactura directa, se proyecta un margen artesanal del 60%. No reemplaza un balance contable estricto.
                 </div>
@@ -330,70 +330,6 @@
 
 @push('js')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-<script>
-function descartarHuerfano(detalleId) {
-    fetch(`/dashboard/alerta/descartar/${detalleId}`, {
-        method: 'POST',
-        headers: {
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if(data.success) {
-            let tarjeta = document.getElementById('alerta-huerfano-' + detalleId);
-            tarjeta.style.transition = "all 0.3s ease";
-            tarjeta.style.opacity = "0";
-            tarjeta.style.transform = "translateX(20px)"; 
-            setTimeout(() => tarjeta.remove(), 300);
-        }
-    })
-    .catch(error => console.error('Error:', error));
-}
-
-function arreglarStock(insumoId) {
-    Swal.fire({
-        title: '¿Saldar deuda de inventario?',
-        text: "Esto inyectará material al Kardex para que el stock vuelva a 0.",
-        icon: 'warning',
-        showCancelButton: true,
-        // ESTILOS DE SWEETALERT ADAPTADOS AL NEUMORFISMO LILA
-        background: 'var(--bg-base)',
-        color: 'var(--text-main)',
-        confirmButtonColor: 'var(--accent-purple)',
-        cancelButtonColor: 'var(--color-error)',
-        confirmButtonText: 'Sí, arreglar a 0',
-        cancelButtonText: 'Cancelar'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            fetch(`/dashboard/stock/arreglar/${insumoId}`, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Content-Type': 'application/json'
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if(data.success) {
-                    Swal.fire({
-                        title: '¡Arreglado!',
-                        text: 'El Kardex ha sido nivelado a 0.',
-                        icon: 'success',
-                        background: 'var(--bg-base)',
-                        color: 'var(--text-main)',
-                        confirmButtonColor: 'var(--accent-purple)'
-                    }).then(() => {
-                        window.location.reload(); 
-                    });
-                }
-            })
-            .catch(error => console.error('Error:', error));
-        }
-    });
-}
-</script>
+@vite(['resources/js/app.js'])
 @endpush
 @endsection

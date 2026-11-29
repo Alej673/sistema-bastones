@@ -337,4 +337,49 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // 7. ALERTAS SWEETALERT2 DE SESIÓN / VALIDACIÓN
+    const flashEl = document.getElementById('inventario-flash');
+    if (flashEl && typeof window.Swal !== 'undefined') {
+        try {
+            const flash = JSON.parse(flashEl.textContent || '{}');
+
+            if (flash.success) {
+                window.Swal.fire({
+                    icon: 'success',
+                    title: '¡Operación Exitosa!',
+                    text: flash.success,
+                    background: '#eaddff',
+                    color: '#3b0764',
+                    confirmButtonColor: '#9333ea',
+                });
+            } else if (Array.isArray(flash.errors) && flash.errors.length > 0) {
+                const ul = document.createElement('ul');
+                ul.style.listStyle = 'none';
+                ul.style.padding = '0';
+                ul.style.margin = '0';
+                flash.errors.forEach((msg) => {
+                    const li = document.createElement('li');
+                    li.textContent = msg;
+                    ul.appendChild(li);
+                });
+
+                window.Swal.fire({
+                    icon: 'error',
+                    title: 'Error de Validación',
+                    html: ul,
+                    background: '#eaddff',
+                    color: '#3b0764',
+                    confirmButtonColor: '#ef4444',
+                }).then(() => {
+                    const modalEl = document.getElementById('modalNuevoInsumo');
+                    if (modalEl && window.bootstrap?.Modal) {
+                        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                    }
+                });
+            }
+        } catch (err) {
+            console.error('Error leyendo mensajes flash de inventario:', err);
+        }
+    }
+
 });

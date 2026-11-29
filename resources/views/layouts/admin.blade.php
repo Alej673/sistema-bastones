@@ -88,14 +88,12 @@
                         <i class="fa-solid fa-arrow-up-right-from-square ms-1" style="font-size: 10px;"></i>
                     </a>
 
-                    <hr class="border-secondary opacity-25"> 
+                    <hr class="border-secondary opacity-25">
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
-                        <a href="{{ route('logout') }}" 
-                           onclick="event.preventDefault(); this.closest('form').submit();" 
-                           class="nav-link-glass text-danger fw-bold btn-logout">
+                        <button type="submit" class="nav-link-glass text-danger fw-bold btn-logout">
                             <i class="fa-solid fa-arrow-right-from-bracket me-2"></i> Cerrar Sesión
-                        </a>
+                        </button>
                     </form>
                 </div>
             </div>

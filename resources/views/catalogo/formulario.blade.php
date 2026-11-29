@@ -3,11 +3,6 @@
 @push('css')
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     @vite(['resources/css/formulario.css', 'resources/css/variables.css'])
-    <style>
-    .btn-limite-alcanzado {
-        opacity: 0.45;
-    }
-    </style>
 @endpush
 
 @section('titulo', 'Gestión de Catálogo')

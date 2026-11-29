@@ -24,6 +24,8 @@
     --color-success-rgb: 22, 163, 74;
     --color-warning: #d97706;
     --color-warning-rgb: 217, 119, 6;
+    --color-info: #0284c7;
+    --color-info-rgb: 2, 132, 199;
     --neon-glow: rgba(167, 112, 219, 0.55);
     --color-dinero: #3efcff;
 
@@ -46,4 +48,8 @@
     --t-fast: 150ms var(--ease-base);
     --t-base: 240ms var(--ease-base);
     --t-slow: 400ms var(--ease-base);
+
+    /* ===== 9. SCROLLBARS NEUMÓRFICOS ===== */
+    --scrollbar-thumb: rgba(var(--accent-purple-rgb), 0.35);
+    --scrollbar-thumb-hover: rgba(var(--accent-purple-rgb), 0.55);
 }
