@@ -120,8 +120,10 @@
                         <tr>
                             <td class="ps-4 text-muted small">{{ $mov->created_at->format('d/m/Y H:i') }}</td>
                             <td>
-                                @if($mov->tipo_movimiento == 'entrada' || $mov->tipo_movimiento == 'ingreso_nuevo')
-                                    <span class="badge glass-badge-success">➕ Entrada / Nuevo</span>
+                                @if(in_array($mov->tipo_movimiento, ['entrada', 'ingreso_nuevo', 'Entrada (Ajuste)'], true))
+                                    <span class="badge glass-badge-success">
+                                        {{ $mov->tipo_movimiento === 'Entrada (Ajuste)' ? '➕ Entrada (Ajuste)' : '➕ Entrada / Nuevo' }}
+                                    </span>
                                 @elseif($mov->tipo_movimiento == 'eliminado')
                                     <span class="badge glass-badge-light">❌ Anulado</span>
                                 @else

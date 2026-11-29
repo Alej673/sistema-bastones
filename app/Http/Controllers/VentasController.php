@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Mail\NotaVentaMailable;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class VentasController extends Controller
 {
@@ -315,92 +316,128 @@ class VentasController extends Controller
     // =======================================================
     public function actualizarEstado(Request $request, $id)
     {
+        $validador = Validator::make($request->all(), [
+            'estado' => 'required|string|in:pendiente,en_produccion,realizado,cancelado',
+        ], [
+            'estado.required' => 'Debes indicar el nuevo estado del pedido.',
+            'estado.in'       => 'El estado seleccionado no es válido.',
+        ]);
+
+        if ($validador->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validador->errors()->first(),
+                'errors'  => $validador->errors(),
+            ], 422);
+        }
+
+        $nuevoEstado = $validador->validated()['estado'];
+
         try {
-            DB::beginTransaction();
+            $resultado = DB::transaction(function () use ($id, $nuevoEstado) {
+                $pedido = Pedido::lockForUpdate()->findOrFail($id);
 
-            $pedido = Pedido::with('materiales')->findOrFail($id);
-            $nuevoEstado    = $request->input('estado');
+                // Blindaje backend: un pedido ya realizado no puede cambiar de estado
+                if (strtolower((string) $pedido->estado) === 'realizado') {
+                    return ['bloqueado' => true];
+                }
 
-            $materialesNoEncontrados = [];
-            $materialesEnNegativo    = [];
-            $listaExitosos           = [];
+                $pedido->load('materiales');
 
-            // Solo descontar si pasa a 'realizado' y NUNCA se ha descontado antes.
-            if ($nuevoEstado === 'realizado' && $pedido->inventario_descontado == false) {
-                foreach ($pedido->materiales as $item) {
+                $materialesNoEncontrados = [];
+                $materialesEnNegativo    = [];
+                $listaExitosos           = [];
 
-                    // Servicios / mano de obra / coti-rápida: nunca tocan inventario
-                    // ni cuentan como "material no encontrado".
-                    if (MaterialesIgnorables::esIgnorable($item->nombre_material)) {
-                        continue;
-                    }
+                // Solo descontar si pasa a 'realizado' y NUNCA se ha descontado antes.
+                if ($nuevoEstado === 'realizado' && !$pedido->inventario_descontado) {
+                    foreach ($pedido->materiales as $item) {
 
-                    $insumo = $this->resolverInsumo($item);
-
-                    // Si la búsqueda inteligente encontró el insumo pero la línea
-                    // no traía insumo_id, lo amarramos permanentemente.
-                    if ($insumo && !$item->insumo_id) {
-                        $item->insumo_id = $insumo->id;
-                        $item->save();
-                    }
-
-                    if ($insumo) {
-                        $insumo->stock_actual -= $item->cantidad_requerida;
-                        $insumo->save();
-
-                        $listaExitosos[] = $item->nombre_material . ' (' . $item->cantidad_requerida . ')';
-
-                        if ($insumo->stock_actual < 0) {
-                            $materialesEnNegativo[] = $insumo->nombre . ' (Quedó en ' . $insumo->stock_actual . ')';
+                        // Servicios / mano de obra / coti-rápida: nunca tocan inventario
+                        // ni cuentan como "material no encontrado".
+                        if (MaterialesIgnorables::esIgnorable($item->nombre_material)) {
+                            continue;
                         }
 
-                        Movimiento::create([
-                            'insumo_id'       => $insumo->id,
-                            'tipo_movimiento' => 'Salida (Venta)',
-                            'cantidad'        => -$item->cantidad_requerida,
-                            'detalle'         => 'Descuento automático por Pedido #' . str_pad($pedido->id, 4, '0', STR_PAD_LEFT),
-                        ]);
-                    } else {
-                        $materialesNoEncontrados[] = $item->nombre_material;
+                        $insumoResuelto = $this->resolverInsumo($item);
+                        $insumo = $insumoResuelto
+                            ? Insumo::lockForUpdate()->find($insumoResuelto->id)
+                            : null;
+
+                        // Si la búsqueda inteligente encontró el insumo pero la línea
+                        // no traía insumo_id, lo amarramos permanentemente.
+                        if ($insumo && !$item->insumo_id) {
+                            $item->insumo_id = $insumo->id;
+                            $item->save();
+                        }
+
+                        if ($insumo) {
+                            $insumo->stock_actual -= $item->cantidad_requerida;
+                            $insumo->save();
+
+                            $listaExitosos[] = $item->nombre_material . ' (' . $item->cantidad_requerida . ')';
+
+                            if ($insumo->stock_actual < 0) {
+                                $materialesEnNegativo[] = $insumo->nombre . ' (Quedó en ' . $insumo->stock_actual . ')';
+                            }
+
+                            Movimiento::create([
+                                'insumo_id'       => $insumo->id,
+                                'tipo_movimiento' => 'Salida (Venta)',
+                                'cantidad'        => -$item->cantidad_requerida,
+                                'detalle'         => 'Descuento automático por Pedido #' . str_pad($pedido->id, 4, '0', STR_PAD_LEFT),
+                            ]);
+                        } else {
+                            $materialesNoEncontrados[] = $item->nombre_material;
+                        }
+                    }
+
+                    $pedido->inventario_descontado = true;
+                }
+
+                $pedido->estado = $nuevoEstado;
+                $pedido->save();
+
+                // --- Sincronización con el portal web ---
+                if (!is_null($pedido->quote_request_id)) {
+                    $solicitudWeb = QuoteRequest::lockForUpdate()->find($pedido->quote_request_id);
+
+                    if ($solicitudWeb) {
+                        $estadoLimpio = strtolower($nuevoEstado);
+
+                        if ($estadoLimpio === 'en_produccion') {
+                            $solicitudWeb->estado = 'en_produccion';
+                        } elseif ($estadoLimpio === 'realizado') {
+                            $solicitudWeb->estado = 'entregado';
+                        } elseif ($estadoLimpio === 'cancelado') {
+                            $solicitudWeb->estado = 'cancelado';
+                        }
+
+                        $solicitudWeb->save();
                     }
                 }
 
-                $pedido->inventario_descontado = true;
+                return [
+                    'bloqueado'      => false,
+                    'descontados'    => $listaExitosos,
+                    'no_encontrados' => $materialesNoEncontrados,
+                    'en_negativo'    => $materialesEnNegativo,
+                ];
+            }, 3);
+
+            if ($resultado['bloqueado']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Este pedido ya fue marcado como realizado y su estado no puede modificarse.',
+                ], 409);
             }
-
-            $pedido->estado = $nuevoEstado;
-            $pedido->save();
-
-            // --- Sincronización con el portal web ---
-            if (!is_null($pedido->quote_request_id)) {
-                $solicitudWeb = QuoteRequest::find($pedido->quote_request_id);
-
-                if ($solicitudWeb) {
-                    $estadoLimpio = strtolower($nuevoEstado);
-
-                    if ($estadoLimpio === 'en_produccion') {
-                        $solicitudWeb->estado = 'en_produccion';
-                    } elseif ($estadoLimpio === 'realizado') {
-                        $solicitudWeb->estado = 'entregado';
-                    } elseif ($estadoLimpio === 'cancelado') {
-                        $solicitudWeb->estado = 'cancelado';
-                    }
-
-                    $solicitudWeb->save();
-                }
-            }
-
-            DB::commit();
 
             return response()->json([
                 'success'        => true,
-                'descontados'    => $listaExitosos,
-                'no_encontrados' => $materialesNoEncontrados,
-                'en_negativo'    => $materialesEnNegativo,
+                'descontados'    => $resultado['descontados'],
+                'no_encontrados' => $resultado['no_encontrados'],
+                'en_negativo'    => $resultado['en_negativo'],
             ]);
         } catch (\Exception $e) {
-            DB::rollBack();
-
             Log::error('Error crítico: ' . $e->getMessage());
 
             return response()->json([

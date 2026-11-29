@@ -54,6 +54,18 @@ class ConfiguracionController extends Controller
 
         $reglas = [];
         $atributos = [];
+        $llavesDivisores = [
+            'lana_gramos_madeja',
+            'cortina_unidades_paquete',
+            'insumo_rollo_garza_m',
+            'insumo_rollo_satin_m',
+            'insumo_rollo_gross_m',
+            'insumo_paquete_elastico_m',
+            'insumo_paquete_cinchos_u',
+            'deco_lazo_simple_m',
+            'deco_flor_m',
+            'deco_lazo_nombre_m',
+        ];
 
         foreach (array_keys($datos) as $llave) {
             $info = $ajustesInfo->get($llave);
@@ -61,24 +73,28 @@ class ConfiguracionController extends Controller
 
             $atributos[$llave] = $info->descripcion ?? $llave;
 
-        if ($grupo && str_contains($grupo, 'contacto')) {
-            // WhatsApp es obligatorio, pero las redes sociales (Facebook, Instagram, TikTok) son opcionales (nullable)
-            $reglas[$llave] = str_contains($llave, 'whatsapp')
-                ? 'required|string|max:255'
-                : 'nullable|string|max:255';
-        } elseif ($llave === 'taller_estado') {
-            $reglas[$llave] = 'required|in:abierto,cerrado,0,1';
-        } else {
-            // Todo lo demás son valores numéricos del cotizador e inventario
-            $reglas[$llave] = 'required|numeric|min:0';
-        }
+            if ($grupo && str_contains($grupo, 'contacto')) {
+                // WhatsApp es obligatorio, pero las redes sociales (Facebook, Instagram, TikTok) son opcionales (nullable)
+                $reglas[$llave] = str_contains($llave, 'whatsapp')
+                    ? 'required|string|max:255'
+                    : 'nullable|string|max:255';
+            } elseif ($llave === 'taller_estado') {
+                $reglas[$llave] = 'required|in:abierto,cerrado,0,1';
+            } elseif (in_array($llave, $llavesDivisores, true)) {
+                // Divisores físicos/recetas: estrictamente mayores a 0 para evitar DivisionByZeroError
+                $reglas[$llave] = 'required|numeric|gt:0';
+            } else {
+                // Todo lo demás son valores numéricos del cotizador e inventario
+                $reglas[$llave] = 'required|numeric|min:0';
+            }
         }
 
         $mensajes = [
-            'required' => 'El campo ":attribute" no puede quedar vacío.',
-            'numeric'  => 'El campo ":attribute" debe ser un valor numérico.',
-            'min'      => 'El campo ":attribute" no puede ser negativo.',
-            'string'   => 'El campo ":attribute" no es válido.',
+            'required'   => 'El campo ":attribute" no puede quedar vacío.',
+            'numeric'    => 'El campo ":attribute" debe ser un valor numérico.',
+            'min'        => 'El campo ":attribute" no puede ser negativo.',
+            'gt.numeric' => 'El campo ":attribute" debe ser mayor que 0.',
+            'string'     => 'El campo ":attribute" no es válido.',
         ];
 
         $validador = validator($datos, $reglas, $mensajes, $atributos);

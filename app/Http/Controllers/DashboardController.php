@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Pedido;
 use App\Models\Insumo;
+use App\Models\Ajuste;
 use App\Models\QuoteRequest;
 use App\Models\Movimiento;
 use Carbon\Carbon;
@@ -37,6 +38,13 @@ class DashboardController extends Controller
         $manoObraEstimada = 0;
         $costoInsumosEstimado = 0;
 
+        // Margen dinámico desde `ajustes` (una sola lectura, fallback seguro a 0.60)
+        $valorMargen = Ajuste::where('llave', 'margen_ganancia')->value('valor');
+        $margenGanancia = (is_numeric($valorMargen) && (float) $valorMargen >= 0 && (float) $valorMargen <= 1)
+            ? (float) $valorMargen
+            : 0.60;
+        $porcentajeInsumos = 1.0 - $margenGanancia;
+
         foreach ($pedidosMes as $pedido) {
             $precioFinal = $pedido->costo_total ?? 0;
             $ingresosMes += $precioFinal;
@@ -46,9 +54,9 @@ class DashboardController extends Controller
             $esManualidad = in_array(strtolower($categoriaPedido), ['manualidad', 'manualidades']);
 
             if ($esManualidad) {
-                // FASE A: MODELO ARTESANAL (Regla del 60%)
-                $ganancia = $precioFinal * 0.60;
-                $insumos = $precioFinal * 0.40;
+                // FASE A: MODELO ARTESANAL (Margen dinámico)
+                $ganancia = $precioFinal * $margenGanancia;
+                $insumos = $precioFinal * $porcentajeInsumos;
                 
                 $manoObraEstimada += $ganancia;
                 $costoInsumosEstimado += $insumos;
@@ -56,7 +64,7 @@ class DashboardController extends Controller
                 // FASE B: MODELO TOP-DOWN (Ensamblajes, Bastones, Lazos)
                 $insumos = (!empty($pedido->costo_materiales) && $pedido->costo_materiales > 0) 
                             ? $pedido->costo_materiales 
-                            : ($precioFinal * 0.40);
+                            : ($precioFinal * $porcentajeInsumos);
                 
                 $ganancia = $precioFinal - $insumos;
 
@@ -171,23 +179,25 @@ class DashboardController extends Controller
 
     public function arreglarStock($insumo_id)
     {
-        $insumo = Insumo::findOrFail($insumo_id);
-        
-        if ($insumo->stock_actual < 0) {
-            // Calculamos cuánto material hay que "inyectar" para llegar a 0
-            $cantidadAjuste = abs($insumo->stock_actual); 
-            
-            $insumo->stock_actual = 0;
-            $insumo->save();
+        DB::transaction(function () use ($insumo_id) {
+            $insumo = Insumo::lockForUpdate()->findOrFail($insumo_id);
 
-            // Guardamos el movimiento en el Kardex para no dejar huérfana la auditoría
-            Movimiento::create([
-                'insumo_id'       => $insumo->id,
-                'tipo_movimiento' => 'Entrada (Ajuste)',
-                'cantidad'        => $cantidadAjuste,
-                'detalle'         => 'Ajuste automático (Deuda saneada desde Panel)'
-            ]);
-        }
+            if ($insumo->stock_actual < 0) {
+                // Calculamos cuánto material hay que "inyectar" para llegar a 0
+                $cantidadAjuste = abs($insumo->stock_actual);
+
+                $insumo->stock_actual = 0;
+                $insumo->save();
+
+                // Guardamos el movimiento en el Kardex para no dejar huérfana la auditoría
+                Movimiento::create([
+                    'insumo_id'       => $insumo->id,
+                    'tipo_movimiento' => 'Entrada (Ajuste)',
+                    'cantidad'        => $cantidadAjuste,
+                    'detalle'         => 'Ajuste automático (Deuda saneada desde Panel)',
+                ]);
+            }
+        }, 3);
 
         return response()->json(['success' => true]);
     }
