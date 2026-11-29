@@ -406,26 +406,41 @@
 /* =========================================
    MODAL DETALLE DE PEDIDO — Lista de Materiales
    ========================================= */
+#modal-lista-materiales {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
 #modal-lista-materiales .list-group-item {
     background-color: transparent !important;
     border-color: var(--shadow-dark) !important;
     color: var(--text-main) !important;
-    padding: 0.85rem 1.5rem;
+    padding: 0.75rem 1.25rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.75rem;
 }
 
 #modal-lista-materiales .list-group-item:first-child {
     border-top: none !important;
 }
 
-/* La cantidad/valor a la derecha de cada material */
-#modal-lista-materiales .list-group-item span,
-#modal-lista-materiales .list-group-item strong,
-#modal-lista-materiales .list-group-item b {
-    color: var(--accent-purple) !important;
-    font-weight: 700;
+/* Nombre del material a la izquierda */
+#modal-lista-materiales .material-nombre {
+    color: var(--text-main) !important;
+    font-weight: 500;
+}
+
+/* Píldora de cantidad/valor a la derecha */
+#modal-lista-materiales .badge-material-cantidad {
+    background-color: var(--accent-purple) !important;
+    color: #ffffff !important;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.45em 0.85em;
+    letter-spacing: 0.3px;
+    flex-shrink: 0;
 }
 
 .btn-neu-glow {

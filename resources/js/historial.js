@@ -203,111 +203,110 @@ document.addEventListener('DOMContentLoaded', () => {
     // ==========================================
     const modalElement = document.getElementById('modalDetallePedido');
     if (modalElement) {
-        const modalDetalle = new bootstrap.Modal(modalElement);
+        const modalDetalle = bootstrap.Modal.getOrCreateInstance(modalElement);
+        const elPedidoId = document.getElementById('modal-pedido-id');
+        const elLoading = document.getElementById('modal-loading');
+        const elLista = document.getElementById('modal-lista-materiales');
 
-        document.querySelectorAll('.btn-ver-detalle').forEach(btn => {
-            btn.addEventListener('click', async function() {
-                const pedidoId = this.getAttribute('data-id');
-                
-                // Limpiar modal y mostrar mensaje de carga
-                document.getElementById('modal-pedido-id').innerText = '#' + String(pedidoId).padStart(4, '0');
-                document.getElementById('modal-loading').style.display = 'block';
-                document.getElementById('modal-lista-materiales').style.display = 'none';
-                document.getElementById('modal-lista-materiales').innerHTML = '';
-                
-                // Abrir el modal en pantalla
-                modalDetalle.show();
+        document.addEventListener('click', async function (e) {
+            const btn = e.target.closest('.btn-ver-detalle');
+            if (!btn) return;
 
-                try {
-                    // Consultar la base de datos de forma silenciosa
-                    const response = await fetch(`/pedidos/${pedidoId}/detalles`);
-                    const data = await response.json();
+            const pedidoId = btn.dataset.id;
+            const detalleUrl = btn.dataset.url;
+            if (!pedidoId || !detalleUrl) return;
 
-                    let html = '';
-                    if(data.materiales && data.materiales.length > 0) {
-                        data.materiales.forEach(mat => {
-                            let nombreLower = mat.nombre_material.toLowerCase();
-                            let cantidadNumerica = parseFloat(mat.cantidad_requerida);
-                            let textoCantidad = '';
-                            let nombreMostrar = mat.nombre_material;
+            // Limpiar modal y mostrar mensaje de carga
+            elPedidoId.textContent = '#' + String(pedidoId).padStart(4, '0');
+            elLoading.textContent = 'Cargando detalles del diseño...';
+            elLoading.style.display = 'block';
+            elLista.style.display = 'none';
+            elLista.replaceChildren();
 
-                            // 1. FLORES Y LAZOS (Con unidades físicas y metros)
-                            if (nombreLower.includes('flor') || nombreLower.includes('lazo')) {
-                                let unidadesFisicas = 0;
-                                if (nombreLower.includes('lazo simple')) {
-                                    unidadesFisicas = cantidadNumerica / 1.5;
-                                } else {
-                                    unidadesFisicas = cantidadNumerica / 1.0;
-                                }
-                                textoCantidad = `${Math.round(unidadesFisicas)} unid. (${cantidadNumerica.toFixed(1)}m)`;
+            // Abrir el modal en pantalla
+            modalDetalle.show();
 
-                            // 2. CORTINAS (Limpio y con la unidad de medida correcta)
-                            } else if (nombreLower.includes('cortina')) {
-                                // Ya no modificamos el nombreMostrar, porque la BD ya nos manda "Cortina de Lana: X"
-                                
-                                if (nombreLower.includes('lana')) {
-                                    // Si es cortina de lana, el número representa gramos.
-                                    let unidadesCortina = cantidadNumerica / 30;
-                                    
-                                    textoCantidad = unidadesCortina === 1 
-                                        ? '1 unidad' 
-                                        : `${Math.round(unidadesCortina)} unid.`;
-                                } else {
-                                    // Si es cortina de fiesta, el número representa unidades físicas.
-                                    textoCantidad = cantidadNumerica === 1 
-                                        ? '1 unidad' 
-                                        : `${Math.round(cantidadNumerica)} unid.`;
-                                }
+            try {
+                const response = await fetch(detalleUrl, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-                            // 3. LANA PURA (Cuerpo principal -> Madejas aproximadas)
-                            } else if (nombreLower.includes('lana') && !nombreLower.includes('cortina')) {
-                                let madejas = Math.ceil(cantidadNumerica / 90);
-                                textoCantidad = `~${madejas} madejas`; 
-                                
-                            // 4. DISEÑO ESPECIAL (Mapeo de niveles a dinero)
-                            } else if (nombreLower.includes('diseño') || nombreLower.includes('diseno')) {
-                                let precioDiseno = 1.50; // Por defecto: Básico
-                                
-                                if (nombreLower.includes('intermedio')) {
-                                    precioDiseno = 2.00;
-                                } else if (nombreLower.includes('premium')) {
-                                    precioDiseno = 3.00;
-                                }
-                                
-                                let totalDiseno = cantidadNumerica * precioDiseno;
-                                textoCantidad = `$${totalDiseno.toFixed(2)} extra`;
-                                
-                            // 5. CINTAS Y ELÁSTICOS (Metros y cm)
-                            } else if (nombreLower.includes('elástico') || nombreLower.includes('elastico') || nombreLower.includes('cinta')) {
-                                textoCantidad = cantidadNumerica < 1 
-                                    ? `${Math.round(cantidadNumerica * 100)} cm` 
-                                    : `${cantidadNumerica} m`;
-                                    
-                            // 6. POR DEFECTO (Bases, Cinchos, Apliques, etc.)
-                            } else {
-                                textoCantidad = cantidadNumerica === 1 
-                                    ? '1 unidad' 
-                                    : `${Math.round(cantidadNumerica)} unid.`;
-                            }
+                const data = await response.json();
+                const fragment = document.createDocumentFragment();
 
-                            // INYECCIÓN DEL HTML
-                            html += `<li class="list-group-item d-flex justify-content-between align-items-center" style="background-color: var(--color-fondo-base); color: var(--color-texto); border-color: var(--color-fondo-medio); padding: 12px 16px;">
-                                <span class="fw-medium">${nombreMostrar}</span>
-                                <span class="badge rounded-pill" style="background-color: var(--color-morado); font-size: 0.9rem; padding: 0.5em 0.8em; font-weight: 500; letter-spacing: 0.5px;">
-                                    ${textoCantidad}
-                                </span>
-                            </li>`;
-                        });
-                    }
-                    // Inyectar el HTML y ocultar el texto de carga
-                    document.getElementById('modal-lista-materiales').innerHTML = html;
-                    document.getElementById('modal-loading').style.display = 'none';
-                    document.getElementById('modal-lista-materiales').style.display = 'block';
+                if (data.materiales && data.materiales.length > 0) {
+                    data.materiales.forEach(mat => {
+                        const nombreMostrar = String(mat.nombre_material ?? '');
+                        const nombreLower = nombreMostrar.toLowerCase();
+                        const cantidadNumerica = parseFloat(mat.cantidad_requerida) || 0;
+                        const subtotalGuardado = parseFloat(mat.subtotal_calculado) || 0;
+                        let textoCantidad = '';
 
-                } catch (error) {
-                    document.getElementById('modal-loading').innerText = 'Error al cargar los datos del sistema.';
+                        // 1. FLORES Y LAZOS (Con unidades físicas y metros)
+                        if (nombreLower.includes('flor') || nombreLower.includes('lazo')) {
+                            const divisor = nombreLower.includes('lazo simple') ? 1.5 : 1.0;
+                            const unidadesFisicas = cantidadNumerica / divisor;
+                            textoCantidad = `${Math.round(unidadesFisicas)} unid. (${cantidadNumerica.toFixed(1)}m)`;
+
+                        // 2. CORTINAS
+                        } else if (nombreLower.includes('cortina')) {
+                            const unidadesCortina = nombreLower.includes('lana')
+                                ? cantidadNumerica / 30
+                                : cantidadNumerica;
+                            textoCantidad = Math.round(unidadesCortina) === 1
+                                ? '1 unidad'
+                                : `${Math.round(unidadesCortina)} unid.`;
+
+                        // 3. LANA PURA (Cuerpo principal -> Madejas aproximadas)
+                        } else if (nombreLower.includes('lana')) {
+                            const madejas = Math.ceil(cantidadNumerica / 90);
+                            textoCantidad = `~${madejas} madejas`;
+
+                        // 4. DISEÑO ESPECIAL (Usa el subtotal real guardado en BD, sin precios hardcodeados)
+                        } else if (nombreLower.includes('diseño') || nombreLower.includes('diseno')) {
+                            textoCantidad = `$${subtotalGuardado.toFixed(2)} extra`;
+
+                        // 5. CINTAS Y ELÁSTICOS (Metros y cm)
+                        } else if (nombreLower.includes('elástico') || nombreLower.includes('elastico') || nombreLower.includes('cinta')) {
+                            textoCantidad = cantidadNumerica < 1
+                                ? `${Math.round(cantidadNumerica * 100)} cm`
+                                : `${cantidadNumerica} m`;
+
+                        // 6. POR DEFECTO (Bases, Cinchos, Apliques, etc.)
+                        } else {
+                            textoCantidad = Math.round(cantidadNumerica) === 1
+                                ? '1 unidad'
+                                : `${Math.round(cantidadNumerica)} unid.`;
+                        }
+
+                        const li = document.createElement('li');
+                        li.className = 'list-group-item';
+
+                        const spanNombre = document.createElement('span');
+                        spanNombre.className = 'material-nombre';
+                        spanNombre.textContent = nombreMostrar;
+
+                        const spanCantidad = document.createElement('span');
+                        spanCantidad.className = 'badge rounded-pill badge-material-cantidad';
+                        spanCantidad.textContent = textoCantidad;
+
+                        li.append(spanNombre, spanCantidad);
+                        fragment.appendChild(li);
+                    });
+                } else {
+                    const liVacio = document.createElement('li');
+                    liVacio.className = 'list-group-item justify-content-center text-lavanda';
+                    liVacio.textContent = 'Sin materiales registrados para este pedido.';
+                    fragment.appendChild(liVacio);
                 }
-            });
+
+                elLista.replaceChildren(fragment);
+                elLoading.style.display = 'none';
+                elLista.style.display = 'block';
+            } catch (error) {
+                elLoading.textContent = 'Error al cargar los datos del sistema.';
+            }
         });
     }
 

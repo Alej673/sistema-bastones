@@ -89,7 +89,11 @@
         
         <!-- Ocultamos el botón de Receta Interna (Materiales) si es una manualidad rápida, ya que no usa el Kardex -->
         @if(!$esRapida)
-            <button class="btn btn-sm btn-ver-detalle me-1" title="Ver Materiales" data-id="{{ $pedido->id }}">👁️</button>
+            <button type="button"
+                    class="btn btn-sm btn-ver-detalle me-1"
+                    title="Ver Materiales"
+                    data-id="{{ $pedido->id }}"
+                    data-url="{{ route('pedidos.detalles', $pedido->id) }}">👁️</button>
             <button class="btn btn-sm btn-accion" title="Receta Interna" onclick="window.open('{{ route('pedidos.pdf_receta', $pedido->id) }}', '_blank')">📋</button>
         @endif
         
