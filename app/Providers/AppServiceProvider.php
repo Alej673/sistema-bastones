@@ -35,14 +35,12 @@ class AppServiceProvider extends ServiceProvider
         // ==========================================
         if (config('app.env') !== 'local' || request()->header('x-forwarded-proto') === 'https') {
             URL::forceScheme('https');
-            URL::forceRootUrl(config('app.url')); // <-- AGREGAR ESTA LÍNEA
+            URL::forceRootUrl(config('app.url'));
         }
-
-        // En app/Providers/AppServiceProvider.php (dentro del método boot())
 
         try {
             if (\Illuminate\Support\Facades\Schema::hasTable('ajuste_tallers')) {
-                // Tu lógica actual aquí (compartir variables a vistas, configuraciones, etc.)
+                // Compartir configuraciones públicas del taller con el layout público
                 View::composer('layouts.public', function ($view) {
                 $ajustes = AjusteTaller::pluck('valor', 'clave')->toArray();
                 $view->with('ajustesTaller', $ajustes);

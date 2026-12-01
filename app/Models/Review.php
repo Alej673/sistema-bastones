@@ -23,7 +23,7 @@ class Review extends Model
 
     public function likes()
     {
-        return $this->hasMany(ReviewLike::class); // ajusta al nombre real de tu modelo de likes
+        return $this->hasMany(ReviewLike::class);
     }
 
     public function respuestas()

@@ -53,23 +53,6 @@ Route::get('/', function (Request $request) {
 })->name('home');
 
 // ==========================================
-// 1.1. SEO: SITEMAP (público, sin middleware)
-// ==========================================
-Route::get('/sitemap.xml', function () {
-    // Categorías activas del catálogo (cada una tiene su URL pública en /catalogo/{categoria})
-    $categorias = CatalogItem::where('activo', true)
-        ->whereNotNull('categoria')
-        ->distinct()
-        ->pluck('categoria');
-
-    $ultimaActualizacion = CatalogItem::where('activo', true)->max('updated_at');
-
-    return response()
-        ->view('seo.sitemap', compact('categorias', 'ultimaActualizacion'))
-        ->header('Content-Type', 'application/xml');
-})->name('sitemap');
-
-// ==========================================
 // 1.5. CATÁLOGO PÚBLICO
 // ==========================================
 Route::prefix('catalogo')->name('catalogo.')->group(function () {
@@ -104,11 +87,6 @@ Route::prefix('auth/google')->name('google.')->group(function () {
 // 2. RUTAS DEL CLIENTE EXTERNO
 // ==========================================
 
-// 2.0 Públicas (sin login) — generar link de WhatsApp
-Route::post('/cotizacion/whatsapp', [CotizacionController::class, 'generarLinkWhatsapp'])
-    ->middleware('throttle:10,1')
-    ->name('cotizacion.whatsapp');
-
 // 2.1 Solo requieren estar logueado (sin exigir correo verificado)
 Route::middleware('auth')->group(function () {
     Route::get('/mis-pedidos', [ClienteController::class, 'dashboard'])->name('cliente.dashboard');
@@ -127,6 +105,9 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/mi-cuenta/cotizar-nuevo', [QuoteRequestController::class, 'create'])->name('cotizacion.crear');
     Route::post('/cotizar', [QuoteRequestController::class, 'store'])->name('cotizacion.store');
+    Route::post('/cotizacion/whatsapp', [CotizacionController::class, 'generarLinkWhatsapp'])
+        ->middleware('throttle:10,1')
+        ->name('cotizacion.whatsapp');
     Route::get('/cotizacion/{id}/pdf', [QuoteRequestController::class, 'descargarPDF'])->name('cotizacion.pdf');
     Route::get('/pedidos/{id}/pdf-nota', [CotizadorController::class, 'generarPdfNota'])->name('pedidos.pdf_nota');
 });
@@ -146,13 +127,12 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     Route::get('/admin/solicitudes-web', [DashboardController::class, 'inboxSolicitudes'])->name('admin.solicitudes.inbox');
 
     // Kardex (Inventarios)
-    Route::resource('insumos', InsumoController::class);
+    Route::resource('insumos', InsumoController::class)->except(['create']);
     Route::patch('/insumos/{id}/ajustar', [InsumoController::class, 'ajustarStock'])->name('insumos.ajustar');
 
     // Cotizador Automático
     Route::controller(CotizadorController::class)->group(function () {
         Route::get('/cotizador', 'create')->name('cotizador.create');
-        Route::post('/cotizador', 'store')->name('cotizador.store');
         Route::post('/cotizaciones/guardar', 'guardar')->name('cotizaciones.guardar');
 
         Route::get('/buscar-lanas', 'buscarLanas')->name('lanas.buscar');

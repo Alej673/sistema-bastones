@@ -7,7 +7,7 @@ use App\Models\Insumo;
 use App\Models\Movimiento;
 use App\Models\QuoteRequest;
 use App\Models\CatalogItem;
-use App\Support\MaterialesIgnorables;   // ← NUEVO
+use App\Support\MaterialesIgnorables;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +17,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use App\Mail\NotaVentaMailable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use App\Services\FinanzasTallerService;
 
 class VentasController extends Controller
 {
@@ -120,51 +121,10 @@ class VentasController extends Controller
         return str_ireplace($palabrasBasura, '', $nombreCotizado);
     }
 
-    /**
-     * Calcula el desglose financiero (ingresos / mano de obra / insumos)
-     * de un solo pedido, usando el modelo híbrido:
-     *   - Manualidades: regla fija 60% mano de obra / 40% insumos.
-     *   - Todo lo demás (bastones, lazos, ensamblajes): top-down usando
-     *     el costo_materiales real guardado, con respaldo del 40% si falta.
-     *
-     * Se reutiliza tanto en el index (KPIs del mes) como en el reporte
-     * mensual en PDF, para que ambos SIEMPRE coincidan.
-     */
-    private function calcularFinancieroPedido(Pedido $pedido): array
-    {
-        $precioFinal = $pedido->costo_total ?? 0;
-        $esManualidad = in_array(strtolower($pedido->categoria ?? ''), ['manualidad', 'manualidades']);
-
-        // 1. Obtenemos el margen dinámico de la base de datos (por defecto 0.60 si no existe)
-        $margenGanancia = (float) (\App\Models\Ajuste::where('llave', 'margen_ganancia')->value('valor') ?? 0.60);
-        
-        // 2. Calculamos el porcentaje restante para insumos matemáticamente
-        $porcentajeInsumos = 1.0 - $margenGanancia; // Ej: 1.0 - 0.60 = 0.40
-
-        if ($esManualidad) {
-            // Repartición estimada basada en la configuración global
-            $ganancia = $precioFinal * $margenGanancia;
-            $insumos  = $precioFinal * $porcentajeInsumos;
-        } else {
-            // Top-down: usamos el costo real, con respaldo matemático si falta
-            $insumos = (!empty($pedido->costo_materiales) && $pedido->costo_materiales > 0)
-                ? $pedido->costo_materiales
-                : ($precioFinal * $porcentajeInsumos);
-
-            $ganancia = $precioFinal - $insumos;
-        }
-
-        return [
-            'ingreso'  => $precioFinal,
-            'ganancia' => $ganancia,
-            'insumos'  => $insumos,
-        ];
-    }
-
     // =======================================================
     // LISTADO PRINCIPAL DE VENTAS + KPIs
     // =======================================================
-    public function index(Request $request)
+    public function index(Request $request, FinanzasTallerService $finanzas)
     {
         $buscar = $request->input('buscar');
         $fecha  = $request->input('fecha');
@@ -194,21 +154,17 @@ class VentasController extends Controller
         $anioActual = Carbon::now()->year;
         $nombreMes  = ucfirst(Carbon::now()->locale('es')->translatedFormat('F'));
 
-        $pedidosMes = Pedido::where('estado', 'realizado')
+        $pedidosMes = Pedido::with('quoteRequest')
+            ->whereIn('estado', ['Realizado', 'realizado'])
             ->whereMonth('created_at', $mesActual)
             ->whereYear('created_at', $anioActual)
             ->get();
 
-        $ingresosMes          = 0;
-        $manoObraEstimada     = 0;
-        $costoInsumosEstimado = 0;
+        $resumen = $finanzas->calcularResumenPedidos($pedidosMes);
 
-        foreach ($pedidosMes as $pedido) {
-            $desglose = $this->calcularFinancieroPedido($pedido);
-            $ingresosMes          += $desglose['ingreso'];
-            $manoObraEstimada     += $desglose['ganancia'];
-            $costoInsumosEstimado += $desglose['insumos'];
-        }
+        $ingresosMes          = $resumen['ingresosMes'];
+        $manoObraEstimada     = $resumen['manoObraEstimada'];
+        $costoInsumosEstimado = $resumen['costoInsumosEstimado'];
 
         $enProduccion           = Pedido::where('estado', 'en_produccion')->count();
         $cotizacionesPendientes = Pedido::where('estado', 'pendiente')->count();
@@ -555,25 +511,25 @@ class VentasController extends Controller
     // =======================================================
     // REPORTE MENSUAL (PDF)
     // =======================================================
-    public function generarReporteMensual(Request $request)
+    public function generarReporteMensual(Request $request, FinanzasTallerService $finanzas)
     {
         $mes  = (int) $request->input('mes', Carbon::now()->month);
         $anio = (int) $request->input('anio', Carbon::now()->year);
         $nombreMes = ucfirst(Carbon::create()->month($mes)->locale('es')->translatedFormat('F'));
 
-        $todosPedidosMes = Pedido::with('materiales')
+        $todosPedidosMes = Pedido::with(['materiales', 'quoteRequest'])
             ->whereMonth('created_at', $mes)
             ->whereYear('created_at', $anio)
             ->get();
 
         $estadosCount = [
-            'realizado'     => $todosPedidosMes->where('estado', 'realizado')->count(),
+            'realizado'     => $todosPedidosMes->whereIn('estado', ['Realizado', 'realizado'])->count(),
             'en_produccion' => $todosPedidosMes->where('estado', 'en_produccion')->count(),
             'pendiente'     => $todosPedidosMes->where('estado', 'pendiente')->count(),
             'cancelado'     => $todosPedidosMes->where('estado', 'cancelado')->count(),
         ];
 
-        $pedidosCompletados = $todosPedidosMes->where('estado', 'realizado');
+        $pedidosCompletados = $todosPedidosMes->whereIn('estado', ['Realizado', 'realizado']);
 
         $ingresosTotales   = 0;
         $manoObraTotal     = 0;
@@ -581,8 +537,10 @@ class VentasController extends Controller
         $consumoInsumos       = [];
         $materialesFantasmas  = [];
 
+        $margen = $finanzas->obtenerMargenGanancia();
+
         foreach ($pedidosCompletados as $pedido) {
-            $desglose = $this->calcularFinancieroPedido($pedido);
+            $desglose = $finanzas->calcularDesglosePedido($pedido, $margen);
             $ingresosTotales   += $desglose['ingreso'];
             $manoObraTotal     += $desglose['ganancia'];
             $costoInsumosTotal += $desglose['insumos'];

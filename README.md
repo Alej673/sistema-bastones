@@ -90,7 +90,7 @@ La falla real se registra con `Log::error()` en `storage/logs/laravel.log`; con 
 - **Contenedores:** `web` (Nginx), `app` (PHP 8.3-FPM) y `db` (MySQL 8.4 con volumen persistente).
 - **HTTPS** con Let's Encrypt y redirección permanente 301.
 - **Despliegue repetible** con `deploy.sh`: sincronización con `origin/main`, compilación Vite, `composer install`, migraciones, `storage:link`, limpieza de cachés, permisos y reinicio de contenedores.
-- **Prueba de carga (k6):** 200 usuarios concurrentes, 296 peticiones, **100 % de éxito**.
+- **Pruebas de carga (k6):** Scripts de evaluación y estrés del catálogo y ERP disponibles en `benchmarks/k6/` para medir tiempos de respuesta y validar optimizaciones del catálogo.
 - **Go-live:** 6 de noviembre de 2026 en VPS Linux.
 
 ### 🔎 SEO y Visibilidad
@@ -109,12 +109,12 @@ La falla real se registra con `Log::error()` en `storage/logs/laravel.log`; con 
 | Kardex / Inventario | Cotizador Reactivo |
 | :---: | :---: |
 | *Trazabilidad de insumos en tiempo real* | *Cálculo de costos con costeo fraccional* |
-| ![Kardex](InventarioKardex.png) | ![Cotizador](Calculadora.png) |
+| ![Kardex](docs/screenshots/InventarioKardex.png) | ![Cotizador](docs/screenshots/Calculadora.png) |
 
 | Panel de Control | Catálogo Público BTO |
 | :---: | :---: |
 | *KPIs, centro de alertas y gestión de ventas* | *Vitrinas interactivas y solicitudes de cotización* |
-| ![Dashboard](GestionVentas.png) | ![Catalogo](Catalogo.png) |
+| ![Dashboard](docs/screenshots/GestionVentas.png) | ![Catalogo](docs/screenshots/Catalogo.png) |
 
 ---
 

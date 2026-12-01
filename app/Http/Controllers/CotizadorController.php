@@ -597,7 +597,7 @@ class CotizadorController extends Controller
         $esCotizacionRapida = $pedido->materiales->count() === 1
             && str_starts_with($pedido->materiales->first()->nombre_material, '[COTI-RÁPIDA]');
 
-        // Etiquetas dinámicas que puedes usar en tu Blade si quieres mostrar el título general
+        // Etiquetas dinámicas para el encabezado del PDF
         $tituloTipoPedido = $esCotizacionRapida ? 'Manualidades / Encargo Especial' : 'Bastones de Cachiporrera';
         $unidadPedido     = $esCotizacionRapida ? 'encargo(s)' : 'bastones';
 
@@ -649,7 +649,7 @@ class CotizadorController extends Controller
             // Cantidad siempre positiva
             $cantReq  = abs((float) $mat->cantidad_requerida);
             $stock    = max(0, (float) $stockActual);
-            $subtotal = (float) $mat->subtotal_calculado; // <-- LEEMOS EL SUBTOTAL REAL GUARDADO, NO RECALCULAMOS
+            $subtotal = (float) $mat->subtotal_calculado;
 
             // Si NO descuenta inventario (Sin bastón, Diseño, Apliques, Coti Rápida), no falta comprar nada en Kardex
             if ($esSinBaston || $esDiseno || $esAplique || $esCotiRapida) {
@@ -674,7 +674,7 @@ class CotizadorController extends Controller
                 $mat->falta_visual           = "0";
 
             } elseif ($esSinBaston) {
-                // RESUELVE PROBLEMA 1: El bastón del cliente cuesta $0.00 y no pide comprar
+                // Modalidad sin bastón: costo $0.00 y sin compra en inventario
                 $mat->precio_unitario_visual = "$0.00";
                 $mat->requerido_visual       = round($cantReq) . " unid. (Cliente)";
                 $mat->stock_visual           = "N/A";
@@ -712,7 +712,7 @@ class CotizadorController extends Controller
                 $costoRecargoBordado += $recargoBordado;
 
             } else {
-                // RESUELVE PROBLEMA 2 y 3: El precio unitario se deduce del subtotal real guardado
+                // Precio unitario deducido a partir del subtotal persistido
                 $precioUnitario = $cantReq > 0 ? ($subtotal / $cantReq) : 0;
                 $mat->precio_unitario_visual = "$" . number_format($precioUnitario, 4);
 
@@ -753,9 +753,8 @@ class CotizadorController extends Controller
             $mat->subtotal_visual = "$" . number_format($subtotal, 2);
         }
 
-        // --- 2. RESUMEN FINANCIERO (RESUELVE PROBLEMA 4: EL CENTAVO DE LA DISCORDIA) ---
-        // En `guardar()` el campo se guarda como `ganancia_fija`, pero antes leías `$pedido->costo_mano_obra` (que no existe y daba null).
-        // Al leer `$pedido->ganancia_fija`, toma exactamente los $60.00 que guardó el frontend sin multiplicar 99.99 * 0.60.
+        // --- 2. RESUMEN FINANCIERO ---
+        // Toma la ganancia persistida en el pedido con respaldo al margen configurado.
         $costoTotalMateriales = (float) $pedido->costo_materiales;
         $costoManoObra        = (float) ($pedido->ganancia_fija ?? ($costoTotalMateriales * (float)($config['margen_ganancia'] ?? 0.60)));
         $costoTotalProduccion = (float) $pedido->costo_total;
@@ -840,7 +839,7 @@ class CotizadorController extends Controller
             // 4. Respondemos al Frontend que todo salió bien
             return response()->json([
                 'success' => true,
-                'mensaje' => 'Correo enviado exitosamente a la bandeja de prueba.'
+                'mensaje' => 'Correo enviado exitosamente.'
             ]);
 
         } catch (\Exception $e) {

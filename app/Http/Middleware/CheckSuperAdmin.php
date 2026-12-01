@@ -16,7 +16,7 @@ class CheckSuperAdmin
             return $next($request);
         }
 
-        // 2. Si es tu mamá (admin) o un cliente, los devolvemos al inicio o dashboard
+        // 2. Si es un administrador de taller o un cliente, se redirige al inicio
         return redirect()->route('home')->with('error', 'Acceso denegado. Se requieren permisos técnicos.');
     }
 }

@@ -2,19 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Pedido;
 use App\Models\Insumo;
-use App\Models\Ajuste;
 use App\Models\QuoteRequest;
 use App\Models\Movimiento;
 use Carbon\Carbon;
 use App\Support\MaterialesIgnorables;
 use Illuminate\Support\Facades\DB;
+use App\Services\FinanzasTallerService;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(FinanzasTallerService $finanzas)
     {
         // =========================================================
         // 1. KPIs FINANCIEROS Y DE PRODUCCIÓN (Modelo Híbrido)
@@ -33,45 +32,11 @@ class DashboardController extends Controller
             ->whereYear('created_at', $anioActual)
             ->get();
 
-        // Inicializamos las variables del Modelo Híbrido
-        $ingresosMes = 0;
-        $manoObraEstimada = 0;
-        $costoInsumosEstimado = 0;
+        $resumen = $finanzas->calcularResumenPedidos($pedidosMes);
 
-        // Margen dinámico desde `ajustes` (una sola lectura, fallback seguro a 0.60)
-        $valorMargen = Ajuste::where('llave', 'margen_ganancia')->value('valor');
-        $margenGanancia = (is_numeric($valorMargen) && (float) $valorMargen >= 0 && (float) $valorMargen <= 1)
-            ? (float) $valorMargen
-            : 0.60;
-        $porcentajeInsumos = 1.0 - $margenGanancia;
-
-        foreach ($pedidosMes as $pedido) {
-            $precioFinal = $pedido->costo_total ?? 0;
-            $ingresosMes += $precioFinal;
-
-            // Evaluamos la categoría (Busca directamente en el pedido, o en su relación si viene de QuoteRequest)
-            $categoriaPedido = $pedido->categoria ?? optional($pedido->quoteRequest)->categoria ?? '';
-            $esManualidad = in_array(strtolower($categoriaPedido), ['manualidad', 'manualidades']);
-
-            if ($esManualidad) {
-                // FASE A: MODELO ARTESANAL (Margen dinámico)
-                $ganancia = $precioFinal * $margenGanancia;
-                $insumos = $precioFinal * $porcentajeInsumos;
-                
-                $manoObraEstimada += $ganancia;
-                $costoInsumosEstimado += $insumos;
-            } else {
-                // FASE B: MODELO TOP-DOWN (Ensamblajes, Bastones, Lazos)
-                $insumos = (!empty($pedido->costo_materiales) && $pedido->costo_materiales > 0) 
-                            ? $pedido->costo_materiales 
-                            : ($precioFinal * $porcentajeInsumos);
-                
-                $ganancia = $precioFinal - $insumos;
-
-                $costoInsumosEstimado += $insumos;
-                $manoObraEstimada += $ganancia;
-            }
-        }
+        $ingresosMes          = $resumen['ingresosMes'];
+        $manoObraEstimada     = $resumen['manoObraEstimada'];
+        $costoInsumosEstimado = $resumen['costoInsumosEstimado'];
 
         $enProduccion = Pedido::whereIn('estado', ['en_produccion', 'En Producción', 'En Produccion'])->count();
         $cotizacionesPendientes = Pedido::whereIn('estado', ['pendiente', 'Pendiente'])->count();

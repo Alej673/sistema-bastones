@@ -9,7 +9,7 @@ class CatalogItem extends Model
 {
     use HasFactory;
 
-    // Los campos que tu mamá podrá llenar desde su formulario
+    // Campos asignables desde el formulario de gestión del catálogo
     protected $fillable = [
         'titulo',
         'descripcion',

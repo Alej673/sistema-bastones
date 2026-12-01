@@ -19,22 +19,22 @@
 
     <!-- 3. CATEGORÍAS PRINCIPALES DEL CATÁLOGO -->
     <url>
-        <loc>https://artetitival.com/catalogo/categoria/baston</loc>
+        <loc>https://artetitival.com/catalogo/baston</loc>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://artetitival.com/catalogo/categoria/lazo</loc>
+        <loc>https://artetitival.com/catalogo/lazo</loc>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://artetitival.com/catalogo/categoria/manualidad</loc>
+        <loc>https://artetitival.com/catalogo/manualidad</loc>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
     <url>
-        <loc>https://artetitival.com/catalogo/categoria/aplique</loc>
+        <loc>https://artetitival.com/catalogo/aplique</loc>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
