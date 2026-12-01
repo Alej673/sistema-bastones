@@ -28,8 +28,8 @@ class DashboardController extends Controller
         // (Usamos whereIn por si tienes registros en mayúscula o minúscula)
         $pedidosMes = Pedido::with('quoteRequest')
             ->whereIn('estado', ['Realizado', 'realizado'])
-            ->whereMonth('created_at', $mesActual)
-            ->whereYear('created_at', $anioActual)
+            ->whereMonth(DB::raw('COALESCE(fecha_realizado, updated_at)'), $mesActual)
+            ->whereYear(DB::raw('COALESCE(fecha_realizado, updated_at)'), $anioActual)
             ->get();
 
         $resumen = $finanzas->calcularResumenPedidos($pedidosMes);

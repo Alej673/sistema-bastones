@@ -156,8 +156,8 @@ class VentasController extends Controller
 
         $pedidosMes = Pedido::with('quoteRequest')
             ->whereIn('estado', ['Realizado', 'realizado'])
-            ->whereMonth('created_at', $mesActual)
-            ->whereYear('created_at', $anioActual)
+            ->whereMonth(DB::raw('COALESCE(fecha_realizado, updated_at)'), $mesActual)
+            ->whereYear(DB::raw('COALESCE(fecha_realizado, updated_at)'), $anioActual)
             ->get();
 
         $resumen = $finanzas->calcularResumenPedidos($pedidosMes);
@@ -304,8 +304,10 @@ class VentasController extends Controller
                 $materialesEnNegativo    = [];
                 $listaExitosos           = [];
 
-                // Solo descontar si pasa a 'realizado' y NUNCA se ha descontado antes.
-                if ($nuevoEstado === 'realizado' && !$pedido->inventario_descontado) {
+                // Solo descontar si pasa a 'realizado' (el blindaje de arriba impide doble descuento).
+                if ($nuevoEstado === 'realizado') {
+                    $pedido->fecha_realizado = now();
+
                     foreach ($pedido->materiales as $item) {
 
                         // Servicios / mano de obra / coti-rápida: nunca tocan inventario
@@ -518,8 +520,17 @@ class VentasController extends Controller
         $nombreMes = ucfirst(Carbon::create()->month($mes)->locale('es')->translatedFormat('F'));
 
         $todosPedidosMes = Pedido::with(['materiales', 'quoteRequest'])
-            ->whereMonth('created_at', $mes)
-            ->whereYear('created_at', $anio)
+            ->where(function ($query) use ($mes, $anio) {
+                $query->where(function ($q) use ($mes, $anio) {
+                    $q->whereIn('estado', ['Realizado', 'realizado'])
+                    ->whereMonth(DB::raw('COALESCE(fecha_realizado, updated_at)'), $mes)
+                    ->whereYear(DB::raw('COALESCE(fecha_realizado, updated_at)'), $anio);
+                })->orWhere(function ($q) use ($mes, $anio) {
+                    $q->whereNotIn('estado', ['Realizado', 'realizado'])
+                    ->whereMonth('created_at', $mes)
+                    ->whereYear('created_at', $anio);
+                });
+            })
             ->get();
 
         $estadosCount = [

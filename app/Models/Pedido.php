@@ -14,7 +14,11 @@ class Pedido extends Model
         'cantidad_total_bastones',
         'total_precio_cliente',
         'estado',
-        // Asegúrate de tener aquí también la llave foránea si la usas para crear, por ejemplo 'quote_request_id'
+        'fecha_realizado',
+    ];
+
+    protected $casts = [
+        'fecha_realizado' => 'datetime',
     ];
 
     // Relación: Un pedido tiene muchos materiales calculados (receta)
