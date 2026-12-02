@@ -10,7 +10,8 @@ class ClienteController extends Controller
 {
     public function dashboard()
     {
-        $pedidos = QuoteRequest::where('user_id', Auth::id())
+        $pedidos = QuoteRequest::with('pedido')
+            ->where('user_id', Auth::id())
             ->orderBy('updated_at', 'desc')
             ->paginate(10)
             ->withQueryString();

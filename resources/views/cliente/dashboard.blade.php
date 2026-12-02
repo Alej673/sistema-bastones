@@ -118,7 +118,7 @@
                                             </button>
                                         @else
                                             @php
-                                                $pedidoInterno = \App\Models\Pedido::where('quote_request_id', $pedido->id)->first();
+                                                $pedidoInterno = $pedido->pedido;
                                             @endphp
 
                                             @if($pedidoInterno)
