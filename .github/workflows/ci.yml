@@ -24,20 +24,6 @@ jobs:
       - name: Instalar dependencias Composer
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
-      - name: Configurar entorno de pruebas
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-
-      - name: Linter de sintaxis PHP
-        run: find app routes database tests -name "*.php" -print0 | xargs -0 -n1 php -l
-
-      - name: Ejecutar suite de pruebas
-        run: php artisan test tests/Feature/CoreServiciosTest.php tests/Feature/RendimientoConsultasTest.php
-
-      - name: Instalar dependencias Composer
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader
-
       - name: Configurar Node.js y compilar assets (Vite)
         uses: actions/setup-node@v4
         with:
@@ -48,3 +34,14 @@ jobs:
         run: |
           npm ci
           npm run build
+
+      - name: Configurar entorno de pruebas
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Linter de sintaxis PHP
+        run: find app routes database tests -name "*.php" -print0 | xargs -0 -n1 php -l
+
+      - name: Ejecutar suite de pruebas
+        run: php artisan test tests/Feature/CoreServiciosTest.php tests/Feature/RendimientoConsultasTest.php
