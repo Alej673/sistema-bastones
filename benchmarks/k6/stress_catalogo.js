@@ -3,14 +3,14 @@ import { check, sleep } from 'k6';
 
 export const options = {
   stages: [
-    { duration: '15s', target: 20 },   // Fase 1: Calentamiento (20 usuarios)
-    { duration: '30s', target: 100 },  // Fase 2: Estrés agresivo (Sube a 100 usuarios)
-    { duration: '30s', target: 200 },  // Fase 3: Pico extremo de sobresaturación (200 usuarios)
-    { duration: '20s', target: 0 },    // Fase 4: Recuperación (Baja a 0 para ver si el servidor sobrevive)
+    { duration: '10s', target: 10 },  // Calentamiento (10 usuarios)
+    { duration: '20s', target: 30 },  // Carga alta (30 usuarios)
+    { duration: '20s', target: 50 },  // Pico de estrés en producción (50 usuarios)
+    { duration: '10s', target: 0 },   // Recuperación
   ],
 };
 
-const BASE_URL = 'http://localhost';
+const BASE_URL = __ENV.BASE_URL || 'http://sistema-bastones.test';
 
 export default function () {
   // 1. Visitantes entran masivamente a la Landing Page (carga de carrusel y destacados)

@@ -1,8 +1,10 @@
 # Sistema ERP & Cotizador BTO — Taller Arte Titi_Val
 
+![CI - Arte Titi_Val](https://github.com/Alej673/sistema-bastones/actions/workflows/ci.yml/badge.svg)
+
 Plataforma web integral bajo modelo Built-to-Order (BTO) para la gestión operativa y manufactura a medida de bastones institucionales y manualidades. Centraliza desde el catálogo público de captación y el cotizador reactivo hasta el control de inventario (Kardex) y el módulo de despacho.
 
-🌐 **En producción:** [artetitival.com](https://artetitival.com) · **Versión:** 2.1 (noviembre 2026)
+🌐 **En producción:** [artetitival.com](https://artetitival.com) · **Versión:** 2.1
 
 ---
 
@@ -10,47 +12,52 @@ Plataforma web integral bajo modelo Built-to-Order (BTO) para la gestión operat
 
 El taller operaba con estimaciones empíricas de insumos (lana, elásticos, bases pre-cortadas), sin trazabilidad de mermas ni control digital de inventario. Esto derivaba en paros imprevistos de producción y presupuestos inexactos.
 
-**Solución:** Un sistema web desacoplado en dos capas:
+**Solución:** Un sistema web separado en dos capas:
 
 - **Capa Pública / BTO:** Catálogo dinámico que genera prospectos sin exponer la lógica de costos ni los márgenes del taller.
-- **Capa ERP Interna:** Panel administrativo con motor de cálculo reactivo, control de inventario en unidades mínimas de consumo (gramos/unidades) y módulo de despacho con tolerancia a fallos.
+- **Capa ERP Interna:** Panel administrativo con motor de cálculo reactivo, control de inventario en unidades mínimas de consumo (gramos/metros/unidades) y módulo de despacho con tolerancia a deuda de stock.
 
 ---
 
 ## 🛠️ Stack Tecnológico
 
-- **Backend:** PHP 8.3 / Laravel 13 (MVC, Eloquent ORM)
-- **Base de Datos:** MySQL 8.4 (InnoDB, transacciones ACID, Soft Deletes)
+- **Backend:** PHP 8.3 / Laravel 13 (MVC, Eloquent ORM, capa de servicios en `app/Services/`)
+- **Base de Datos:** MySQL 8.4 (InnoDB, transacciones ACID, Soft Deletes) · SQLite en CI/PHPUnit
 - **Frontend:** Blade, JavaScript ES6 modular (Vite), Bootstrap 5
 - **Componentes UI:** Select2 (AJAX), SweetAlert2, Fetch API
-- **Infraestructura:** Docker + Docker Compose (Nginx, PHP-FPM, MySQL), VPS Linux, HTTPS con Let's Encrypt
-- **Utilidades:** barryvdh/laravel-dompdf (PDFs en RAM), Compressor.js (optimización de imágenes en cliente), spatie/laravel-sitemap
-- **Seguridad:** Google Socialite (OAuth 2.0), Google reCAPTCHA v3
+- **Infraestructura:** Docker + Docker Compose (Nginx, PHP 8.3-FPM, MySQL 8.4), VPS Linux, HTTPS con Let's Encrypt
+- **Utilidades:** `barryvdh/laravel-dompdf` (PDFs en memoria), Compressor.js (optimización de imágenes en cliente), `spatie/laravel-sitemap`
+- **Seguridad:** Google Socialite (OAuth 2.0), Google reCAPTCHA v3, Laravel Breeze
+- **Calidad y Rendimiento:** GitHub Actions CI, PHPUnit, Grafana k6
 
 ---
 
 ## 🏗️ Decisiones Arquitectónicas Clave
 
-### 1. Desacoplamiento MRP
-El cotizador y el guardado de pedidos operan como una reserva matemática. El descuento físico en bodega solo se ejecuta de forma transaccional (`DB::beginTransaction`) cuando el pedido pasa a estado "Realizado/Despachado".
+### 1. Capa de servicios desacoplada (`app/Services/`)
+La lógica operativa y de dominio vive fuera de los controladores:
+- **`FinanzasTallerService`:** Calcula ingresos, costo de insumos y margen/mano de obra bajo el modelo híbrido.
+- **`KardexService`:** Centraliza equivalencias comerciales (`mapaCategorias()`), normalización de nombres, resolución de insumos en 3 niveles (`resolverInsumo()`), CRUD transaccional y descuentos por pedido (`descontarPorPedido()`).
+- **`CotizacionPedidoService`:** Orquesta la persistencia de pedidos rápidos y de bastones, la sincronización con `QuoteRequest` y la preparación de datos para los PDFs de receta y nota de venta.
+- **`ImagenStorageService`:** Gestiona almacenamiento en disco público, compresión opcional a WebP vía GD, eliminación segura y resolución de rutas absolutas para DomPDF con validación anti *path traversal*.
 
-### 2. Doble Perímetro de Seguridad
-Aislamiento total mediante middlewares por rol (`super_admin`, `admin`, `cliente`). Los clientes acceden a su historial de proformas sin acceso a endpoints internos de costos, inventario o fórmulas de producción.
+### 2. Descuento de inventario transaccional e idempotente
+El cotizador y el guardado de pedidos registran los materiales requeridos sin alterar el stock físico. El descuento en bodega se ejecuta únicamente cuando el pedido pasa a estado `realizado` dentro de `DB::transaction(..., 3)` con bloqueo pesimista `lockForUpdate()` (ordenando ascendentemente los IDs de insumos para evitar *deadlocks*), bandera de idempotencia `inventario_descontado` y marca temporal de corte contable `fecha_realizado`.
 
-### 3. Despacho Resiliente (Deuda de Inventario)
-Algoritmo de búsqueda inteligente (`LIKE` y mapeo por categoría) que tolera variaciones de nomenclatura. Si el stock físico es insuficiente, el sistema aplica un modelo *Soft Fail*: asume saldos negativos controlados y emite alertas visuales sin frenar la cadena logística.
+### 3. Resolución tolerante y deuda controlada de inventario
+`KardexService::resolverInsumo()` busca el material por enlace directo (`insumo_id`), coincidencia flexible (`LIKE`) y categoría/variante. Si el stock físico no alcanza, permite saldos negativos controlados y genera alertas visibles en el panel sin detener el despacho.
 
-### 4. Modularización Frontend (SoC)
-El formulario de cotización se refactorizó de un archivo monolítico a módulos ES6 independientes (`modulo_lana.js`, `modulo_cortinas.js`, etc.) orquestados por un script principal y optimizados con Vite.
+### 4. Reglas centralizadas en tabla `ajustes`
+Los parámetros operativos (gramos por madeja, metros por rollo, precios base, tarifas de diseño, umbrales de mayoreo, margen de ganancia y datos de contacto) se almacenan en la tabla `ajustes` y se consumen de forma unificada en PHP, vistas Blade, PDFs y JavaScript (`CONFIG_NEGOCIO` en `resources/js/cotizador/configNegocio.js`).
 
-### 5. Fuente Única de la Verdad (SSOT) *(nuevo en v2.1)*
-Las reglas de negocio (gramos por madeja, metros por rollo, precios de diseños, umbrales de mayoreo, etc.) viven exclusivamente en la tabla de ajustes. Blade, JavaScript (`CONFIG_NEGOCIO`) y los PDF leen de ahí: un cambio del administrador se refleja a la vez en interfaz, calculadora y comprobantes.
+### 5. Exclusiones de inventario en `MaterialesIgnorables`
+Las líneas que no corresponden a insumos físicos descontables (apliques, diseños, `[COTI-RÁPIDA]`, `[SIN-BASTÓN]`) se centralizan en `App\Support\MaterialesIgnorables` (`MaterialesIgnorables::FRAGMENTOS`) para mantener la misma regla en despacho, alertas del Dashboard y reporte mensual.
 
-### 6. Excepciones centralizadas (abierto/cerrado) *(nuevo en v2.1)*
-Los casos especiales del descuento de inventario se resuelven con una lista central (`FRAGMENTOS_IGNORABLES`) en lugar de condicionales dispersos. Ejemplo: la modalidad "Sin bastón" se implementó añadiendo dos entradas a esa lista.
+### 6. Perímetro de seguridad por roles y propiedad
+Aislamiento mediante middlewares por rol (`admin`, `super_admin`) para el ERP interno, verificación explícita de propiedad (`user_id`) en la descarga de PDFs privados (`QuoteRequestController::descargarPDF()` y `CotizadorController::generarPdfNota()`), escape de salida en vistas y comprobantes PDF, y enmascaramiento de excepciones cuando `APP_DEBUG=false` (registrando el detalle real con `Log::error()`).
 
-### 7. Errores silenciosos hacia el usuario *(nuevo en v2.1)*
-La falla real se registra con `Log::error()` en `storage/logs/laravel.log`; con `APP_DEBUG=false` el usuario solo recibe un mensaje genérico, nunca SQL ni trazas.
+### 7. Modularización frontend con Vite
+El cotizador se organiza en módulos ES6 independientes bajo `resources/js/cotizador/` (`configNegocio.js`, `moduloLana.js`, `moduloCortinas.js`, `moduloCintas.js`, `moduloDiseno.js`, `utilsSelect2.js`), orquestados por `cotizador.js` y `cotizador_rapido.js` y compilados con Vite.
 
 ---
 
@@ -58,12 +65,12 @@ La falla real se registra con `Log::error()` en `storage/logs/laravel.log`; con 
 
 | Módulo | Responsabilidad |
 |--------|-----------------|
-| **Kardex** | Registro continuo de entradas/salidas en unidad mínima. Motor traductor visual (ej. madejas/rollos en UI, gramos/metros en BD). Restauración segura de insumos eliminados y precio comercial histórico inmutable. |
-| **Cotizador** | Motor de cálculo reactivo con costeo fraccional, reglas de negocio dinámicas (Cost-Plus) y blindaje contra *race conditions*. Imagen de referencia en ambos modos (Bastones y Rápido), modalidad "Sin bastón" y bloqueo de la interfaz tras guardar (*UI Freeze*). |
+| **Kardex** | Registro continuo de entradas/salidas en unidad mínima. Traductor visual de presentaciones (madejas/rollos/paquetes en UI a gramos/metros/unidades en BD), restauración segura de insumos eliminados y precio comercial histórico. |
+| **Cotizador** | Motor de cálculo reactivo con costeo fraccional, reglas dinámicas desde `ajustes`, modo Rápido y modo Bastones, imagen de referencia, modalidad "Sin bastón" y bloqueo de interfaz tras guardar (*UI Freeze*). |
 | **Puente BTO** | Sincronización transaccional bidireccional entre solicitudes web (`quote_requests`) y órdenes de producción (`pedidos`). |
-| **Ventas y Despacho** | Vista rápida asíncrona, trazabilidad histórica, gestión de imágenes en pedidos ya creados (adjuntar, reemplazar, eliminar) y ejecución del algoritmo de descuento cruzado de inventario. |
-| **Catálogo y Reseñas** | Landing page B2C, carga asíncrona de recursos, sistema de calificación AJAX e integración directa con API de WhatsApp. |
-| **Configuración Global** | Panel SuperAdmin basado en diccionario clave-valor para modificar márgenes, precios base, rendimientos de insumos y datos de contacto sin tocar código fuente. |
+| **Ventas y Despacho** | Historial con filtros AJAX, vista rápida de materiales, gestión posterior de imagen de referencia, despacho transaccional con descuento en Kardex, envío de nota de venta por correo y reporte mensual gerencial en PDF. |
+| **Catálogo y Reseñas** | Landing page B2C, filtros por categoría, favoritos, sistema de reseñas con carga incremental AJAX, respuestas del taller e integración con WhatsApp. |
+| **Configuración Global** | Panel SuperAdmin para ajustar márgenes, precios base, rendimientos de insumos, estado del taller y contacto sin modificar código fuente. |
 
 ---
 
@@ -71,27 +78,19 @@ La falla real se registra con `Log::error()` en `storage/logs/laravel.log`; con 
 
 ### 📦 Inventario (Kardex)
 - **Migraciones estabilizadas:** `php artisan migrate:fresh --seed` corre limpio de principio a fin.
-- **Restauración de insumos eliminados:** registrar un insumo que está en la papelera lo restaura (`withTrashed()` + `restore()`), conservando su historial de recetas y registrando el movimiento en el Kardex.
-- **Precio comercial inmutable:** se guarda el precio realmente pagado (`precio_comercial`) junto al costo fraccionado, de modo que cambiar una regla global ya no altera el precio histórico mostrado.
-- **Categorías parametrizables:** el mapeo categoría → regla se lee de ajustes (`mapaCategorias()`), con valor histórico de respaldo.
+- **Restauración de insumos eliminados:** registrar un insumo que está en papelera lo restaura (`withTrashed()` + `restore()`), conservando su historial y registrando el movimiento en el Kardex.
+- **Precio comercial inmutable:** se guarda el precio comercial pagado (`precio_comercial`) junto al costo unitario calculado, evitando que cambios posteriores en reglas globales alteren el valor histórico mostrado.
+- **Categorías parametrizables:** el mapeo categoría → regla se lee desde `ajustes` mediante `KardexService::mapaCategorias()`.
 
 ### 🧮 Cotizador y Ventas
-- **Imagen de referencia** en cotización manual, incluida en el PDF de la nota (con retrocompatibilidad con el flujo BTO web).
-- **Modalidad "Sin bastón":** el cliente aporta su propia base; se conserva la geometría para calcular lana, elástico y cinchos, pero el tubo no se cobra ni se descuenta del Kardex.
-- **UI Freeze:** tras guardar, el formulario queda en solo lectura hasta iniciar un nuevo pedido, para que la pantalla siempre coincida con lo persistido.
-- **Etiquetas y PDF dinámicos:** todo texto y cálculo sale de la tabla de ajustes (9 llaves nuevas).
+- **Imagen de referencia** en modo Bastones y modo Rápido, resuelta físicamente en los PDFs mediante `ImagenStorageService`.
+- **Modalidad "Sin bastón":** el cliente aporta su propia base; se calcula lana, elástico y cinchos, sin cobrar ni descontar el tubo del Kardex.
+- **UI Freeze:** tras guardar, el formulario queda bloqueado en solo lectura hasta iniciar un nuevo pedido.
+- **Corte contable consistente:** los KPIs y reportes mensuales usan `COALESCE(fecha_realizado, updated_at)` sobre pedidos en estado `realizado`.
 
-### 🔐 Seguridad
-- Validación estricta en controladores: imágenes (jpg, jpeg, png, webp; máx. 4 MB), montos, tamaño del carrito y categorías permitidas.
-- Escape de comodines en búsquedas, bloqueo de *path traversal* y transacciones con bloqueo de fila.
-- Enmascaramiento de excepciones en producción.
-
-### 🐳 Infraestructura y Producción
-- **Contenedores:** `web` (Nginx), `app` (PHP 8.3-FPM) y `db` (MySQL 8.4 con volumen persistente).
-- **HTTPS** con Let's Encrypt y redirección permanente 301.
-- **Despliegue repetible** con `deploy.sh`: sincronización con `origin/main`, compilación Vite, `composer install`, migraciones, `storage:link`, limpieza de cachés, permisos y reinicio de contenedores.
-- **Pruebas de carga (k6):** Scripts de evaluación y estrés del catálogo y ERP disponibles en `benchmarks/k6/` para medir tiempos de respuesta y validar optimizaciones del catálogo.
-- **Go-live:** 6 de noviembre de 2026 en VPS Linux.
+### 🔐 Seguridad y Rendimiento
+- Validación estricta de imágenes por módulo (formatos `jpg`, `jpeg`, `png`, `webp`; entre 2 MB y 8 MB según flujo), montos, líneas de carrito y categorías.
+- Escape de comodines `LIKE`, validación de rutas contra *path traversal*, bloqueo pesimista `lockForUpdate()`, prevención de consultas `N+1` en Ventas, Buzón de Solicitudes y Reseñas, y escape de salida en PDFs.
 
 ### 🔎 SEO y Visibilidad
 - Dominio verificado en Google Search Console.
@@ -101,6 +100,27 @@ La falla real se registra con `Log::error()` en `storage/logs/laravel.log`; con 
 | Best Practices | SEO | Accesibilidad | Rendimiento |
 |:---:|:---:|:---:|:---:|
 | **100** | **92** | **86** | **70** |
+
+---
+
+## 🧪 Pruebas Automatizadas y Benchmarks de Rendimiento
+
+### Integración Continua (GitHub Actions) y PHPUnit
+El repositorio cuenta con un pipeline CI en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) que se ejecuta automáticamente en cada `push` y `pull_request` hacia `main` (PHP 8.3 + Node.js 22):
+
+1. Instalación de dependencias (`composer install`, `npm ci`) y compilación de assets con Vite (`npm run build`).
+2. Linter de sintaxis PHP (`php -l`) sobre `app/`, `routes/`, `database/` y `tests/`.
+3. Ejecución de pruebas automatizadas en PHPUnit con base de datos SQLite (`RefreshDatabase`):
+   - **`CoreServiciosTest` (`tests/Feature/CoreServiciosTest.php`):** valida el cálculo de márgenes en `FinanzasTallerService` y la resolución de insumos con prefijos + descuento permitiendo deuda en `KardexService` (**2 passed, 6 assertions**).
+   - **`RendimientoConsultasTest` (`tests/Feature/RendimientoConsultasTest.php`):** audita `/catalogo` (30 ítems activos) y `/ventas` (25 pedidos realizados) en **~110 ms** combinados, imponiendo un presupuesto estricto de **menos de 15 consultas SQL por vista** para prevenir regresiones `N+1`.
+
+### Benchmarks con Grafana k6 (Producción Real)
+Evaluación ejecutada contra `https://artetitival.com` (Docker + Nginx + PHP 8.3-FPM + MySQL 8.4) utilizando los scripts en `benchmarks/k6/`:
+
+| Escenario | Script / Parámetros | Resultado verificado |
+|---|---|---|
+| **Carga normal** | `benchmarks/k6/prueba_catalogo.js` (5 VUs, 40s) | `p(95) = 386.26 ms` (mediana `190.40 ms`), **100%** éxito en `GET` y bloqueo automático **HTTP 429** por `throttle` tras 20 envíos `POST` desde la misma IP. |
+| **Estrés sostenido** | `benchmarks/k6/stress_catalogo.js` (50 VUs, 60s, 903 peticiones) | **0.00% fallos** (`903/903 OK`), mediana `= 390.42 ms`, `p(95) = 588.15 ms`, pico máximo `= 925.61 ms` (frente a `33.93 s` previos en entorno local monohilo con `php artisan serve` a 200 VUs). |
 
 ---
 
@@ -120,34 +140,7 @@ La falla real se registra con `Log::error()` en `storage/logs/laravel.log`; con 
 
 ## 🚀 Instalación Local
 
-Puedes ejecutar el proyecto de dos formas: con **Docker** (igual que producción) o con un entorno PHP local.
-
-### Opción A — Docker (recomendada)
-
-```bash
-git clone https://github.com/Alej673/sistema-bastones.git
-cd sistema-bastones
-cp .env.example .env
-```
-
-En el `.env` usa `DB_HOST=db` y `APP_URL=http://localhost`. Luego levanta los contenedores y prepara la aplicación **dentro** del contenedor `app` (desde el host, `db` no resuelve fuera de la red de Docker):
-
-```bash
-docker compose up -d --build
-
-docker compose exec app composer install
-docker compose exec app php artisan key:generate
-docker compose exec app php artisan storage:link
-docker compose exec app php artisan migrate --seed
-
-# Compilación del frontend (en el host, requiere Node.js 20.x)
-npm install
-npm run build
-```
-
-> ⚠️ `docker compose down -v` elimina el volumen de la base de datos. Úsalo solo en desarrollo.
-
-### Opción B — Entorno PHP local (Laragon, XAMPP, etc.)
+Flujo limpio para desarrollo local en Windows/Linux/macOS (Laragon, XAMPP o PHP 8.3 nativo + MySQL + Composer + Node.js):
 
 ```bash
 git clone https://github.com/Alej673/sistema-bastones.git
@@ -158,9 +151,9 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Configura tu base de datos en el archivo `.env`. De forma opcional pero recomendada, configura también tus credenciales de `MAIL_` (Mailtrap), `GOOGLE_CLIENT_ID` (OAuth) y `RECAPTCHA_SITE_KEY`.
+Configura tu base de datos local en el archivo `.env`. De forma opcional, agrega tus credenciales de `MAIL_` (Mailtrap), `GOOGLE_CLIENT_ID` (OAuth) y `RECAPTCHA_SITE_KEY`.
 
-Luego, crea el enlace simbólico de almacenamiento, migra la base de datos y compila los assets:
+Luego crea el enlace simbólico de almacenamiento, migra y puebla la base de datos, compila los assets y levanta el servidor local:
 
 ```bash
 # Enlace simbólico obligatorio para visualizar las imágenes del catálogo
@@ -169,32 +162,39 @@ php artisan storage:link
 # Migrar y poblar la base de datos
 php artisan migrate --seed
 
-# Compilar los assets del frontend para producción
+# Compilar los assets del frontend con Vite
 npm run build
 
 # Iniciar el servidor local
 php artisan serve
 ```
 
-> Si existe el archivo `public/hot` (de `npm run dev`), elimínalo antes de compilar: hace que Laravel busque el servidor de Vite en el puerto 5173.
+> Si existe el archivo `public/hot` (generado por `npm run dev`), elimínalo antes de compilar o probar el build estático, ya que hace que Laravel busque el servidor de Vite en el puerto 5173.
 
-### 🌍 Despliegue en producción
+---
 
-El despliegue se automatiza con `deploy.sh`. Antes de hacer *push*, prueba siempre en local con `APP_DEBUG=false` y Vite compilado para simular producción.
+## 🌍 Despliegue en Producción (VPS con Docker)
 
-Requisitos en el servidor: Docker + Docker Compose, Node.js 20.x (para `npm run build`), certificados HTTPS y `APP_DEBUG=false` con `APP_URL` en `https://`.
+El entorno productivo corre en VPS Linux sobre Docker Compose (`arte_titival-web-1` con Nginx + certificados Let's Encrypt, `arte_titival-app-1` con PHP 8.3-FPM y contenedor de MySQL 8.4 con volumen persistente).
+
+El despliegue se ejecuta mediante `./deploy.sh`:
 
 ```bash
 ./deploy.sh
 ```
 
-> ⚠️ `AjustesTableSeeder` ejecuta `truncate()`: correr `php artisan db:seed --class=AjustesTableSeeder` borra los valores editados desde el panel de ajustes. Respalda la tabla antes de ejecutarlo en producción.
+`deploy.sh` automatiza:
+1. Respaldo de `docker-compose.yml` y `docker/nginx/default.conf` del servidor.
+2. Sincronización del código con `origin/main` y restauración de la configuración SSL local del VPS.
+3. Instalación de paquetes Node y compilación frontend (`npm install && npm run build`).
+4. Actualización de dependencias Composer, `php artisan migrate --force`, `php artisan storage:link` y limpieza de cachés (`optimize:clear`, `view:clear`, `config:clear`, `route:clear`) dentro de `arte_titival-app-1`.
+5. Ajuste de permisos de `storage/` y `bootstrap/cache/`, validación de configuración (`nginx -t`) y reinicio de `arte_titival-app-1` y `arte_titival-web-1`.
 
 ---
 
 ### 🔑 Credenciales de Acceso (Demo Local)
 
-Al ejecutar las migraciones con `--seed`, el sistema genera automáticamente dos cuentas de prueba para evaluar los distintos perímetros de seguridad:
+Al ejecutar las migraciones con `--seed`, el sistema genera dos cuentas de prueba para evaluar los distintos perímetros de seguridad:
 
 **1. Super Administrador (Acceso total y Configuración Global)**
 - **Correo:** `admin@demo.com`
@@ -204,18 +204,16 @@ Al ejecutar las migraciones con `--seed`, el sistema genera automáticamente dos
 - **Correo:** `taller@demo.com`
 - **Contraseña:** `admin123`
 
-*(Para registrar una cuenta con rol de "Cliente", puedes utilizar el flujo de registro normal en la pantalla de inicio).*
+*(Para probar una cuenta con rol de "Cliente", utiliza el flujo de registro normal en la pantalla de inicio).*
 
 ---
 
-## 🗺️ Próximos Pasos
+## 🗺️ Próximos Pasos (Fase 2)
 
+- Margen separado para cotizaciones rápidas (manualidades/encargos sin solicitud web vinculada).
+- Fecha estimada de entrega en solicitudes de cotización.
 - Copias de seguridad automáticas de la base de datos.
-- Configuración de SPF, DKIM y DMARC para el correo transaccional.
-- Programar `sitemap:generate` en el *schedule* de Laravel.
 - Optimización de rendimiento: imágenes WebP y cabeceras de caché en Nginx (meta: Performance > 85).
-- Mejoras de accesibilidad (contraste y atributos descriptivos).
-- Diagrama E-R actualizado y pruebas automatizadas.
 
 ---
 
@@ -232,4 +230,4 @@ Al ejecutar las migraciones con `--seed`, el sistema genera automáticamente dos
 **Autor:** Alejandro Larco
 [LinkedIn](https://www.linkedin.com/in/alejandro-larco-03297b42a/) · [GitHub](https://github.com/Alej673)
 
-Proyecto de Integración Curricular (PTIC) — Titulación en Desarrollo de Software.
+Desarrollo e implementación a medida para el taller Arte Titi_Val (Quito, Ecuador).
