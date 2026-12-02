@@ -33,4 +33,4 @@ jobs:
         run: find app routes database tests -name "*.php" -print0 | xargs -0 -n1 php -l
 
       - name: Ejecutar suite de pruebas
-        run: php artisan test --filter=CoreServiciosTest
+        run: php artisan test tests/Feature/CoreServiciosTest.php tests/Feature/RendimientoConsultasTest.php

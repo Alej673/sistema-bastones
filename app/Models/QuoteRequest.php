@@ -38,4 +38,9 @@ class QuoteRequest extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    public function pedido()
+    {
+        return $this->hasOne(Pedido::class, 'quote_request_id');
+    }
 }

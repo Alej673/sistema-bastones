@@ -15,7 +15,10 @@ class PedidoMaterial extends Model
     protected $fillable = [
         'pedido_id',
         'insumo_id',
-        'cantidad_estimada',
+        'nombre_material',
+        'cantidad_requerida',
+        'subtotal_calculado',
+        'alerta_ignorada',
     ];
 
     // Relación inversa: Este registro pertenece a un solo pedido

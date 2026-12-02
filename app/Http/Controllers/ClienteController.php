@@ -21,7 +21,7 @@ class ClienteController extends Controller
     public function toggleFavorito(Request $request)
     {
         $request->validate([
-            'modelo_id' => 'required|integer'
+            'modelo_id' => 'required|integer|exists:catalog_items,id'
         ]);
 
         /** @var \App\Models\User $user */

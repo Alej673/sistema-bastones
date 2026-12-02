@@ -269,7 +269,7 @@
                         <ul class="materiales">
                             @foreach($pedido->materiales as $mat)
                                 @if(stripos($mat->nombre_material, 'cincho') === false && stripos($mat->nombre_material, 'elástico') === false && stripos($mat->nombre_material, 'elastico') === false)
-                                    <li>{!! $mat->nombre_material !!}</li>
+                                    <li>{{ $mat->nombre_material }}</li>
                                 @endif
                             @endforeach
                         </ul>

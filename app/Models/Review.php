@@ -43,6 +43,12 @@ class Review extends Model
             return false;
         }
 
-        return $this->likes()->where('user_id', Auth::id())->exists();
+        $userId = Auth::id();
+
+        if ($this->relationLoaded('likes')) {
+            return $this->likes->contains('user_id', $userId);
+        }
+
+        return $this->likes()->where('user_id', $userId)->exists();
     }
 }

@@ -123,7 +123,7 @@ class DashboardController extends Controller
             ->withQueryString();
 
         // 2. Traemos las solicitudes ya gestionadas (Pestaña 2)
-        $gestionadas = QuoteRequest::with('user')
+        $gestionadas = QuoteRequest::with(['user', 'pedido'])
             ->whereIn('estado', ['cotizado', 'en_produccion', 'entregado', 'cancelado'])
             ->orderBy('created_at', 'desc')
             ->paginate(12, ['*'], 'gestionadas_page')

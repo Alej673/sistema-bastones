@@ -30,7 +30,7 @@ class VentasController extends Controller
         $fecha  = $request->input('fecha');
         $estado = $request->input('estado');
 
-        $query = Pedido::with('materiales');
+        $query = Pedido::with(['materiales', 'quoteRequest']);
 
         if ($buscar) {
             $query->where(function ($q) use ($buscar) {
@@ -98,6 +98,11 @@ class VentasController extends Controller
     // =======================================================
     public function vincularPedido(Request $request, $id)
     {
+        $request->validate([
+            'quote_request_id' => 'nullable|required_without:correo|integer|exists:quote_requests,id',
+            'correo'           => 'nullable|required_without:quote_request_id|email|max:255',
+        ]);
+
         try {
             DB::beginTransaction();
 
@@ -144,13 +149,7 @@ class VentasController extends Controller
                 $pedido->save();
             }
 
-            if ($pedido->correo_cliente) {
-                Mail::to($pedido->correo_cliente)->send(new NotaVentaMailable($pedido));
-            }
-
             DB::commit();
-
-            return response()->json(['success' => true]);
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -165,6 +164,23 @@ class VentasController extends Controller
                 'message' => 'Ocurrió un error al procesar la solicitud. Intenta nuevamente.',
             ], 500);
         }
+
+        $correoEnviado = false;
+        if ($pedido->correo_cliente) {
+            try {
+                Mail::to($pedido->correo_cliente)->send(new NotaVentaMailable($pedido));
+                $correoEnviado = true;
+            } catch (\Throwable $mailException) {
+                Log::error('Error al enviar nota de venta tras vincular pedido #' . $pedido->id . ': ' . $mailException->getMessage(), [
+                    'trace' => $mailException->getTraceAsString(),
+                ]);
+            }
+        }
+
+        return response()->json([
+            'success'        => true,
+            'correo_enviado' => $correoEnviado,
+        ]);
     }
 
     // =======================================================
@@ -380,9 +396,21 @@ class VentasController extends Controller
     // =======================================================
     public function generarReporteMensual(Request $request, FinanzasTallerService $finanzas, KardexService $kardex)
     {
-        $mes  = (int) $request->input('mes', Carbon::now()->month);
-        $anio = (int) $request->input('anio', Carbon::now()->year);
-        $nombreMes = ucfirst(Carbon::create()->month($mes)->locale('es')->translatedFormat('F'));
+        if ($request->filled('mes') && is_string($request->input('mes')) && ctype_digit($request->input('mes'))) {
+            $request->merge(['mes' => (int) $request->input('mes')]);
+        }
+        if ($request->filled('anio') && is_string($request->input('anio')) && ctype_digit($request->input('anio'))) {
+            $request->merge(['anio' => (int) $request->input('anio')]);
+        }
+
+        $validated = $request->validate([
+            'mes'  => 'nullable|integer|min:1|max:12',
+            'anio' => 'nullable|integer|min:2020|max:2100',
+        ]);
+
+        $mes       = (int) ($validated['mes'] ?? Carbon::now()->month);
+        $anio      = (int) ($validated['anio'] ?? Carbon::now()->year);
+        $nombreMes = ucfirst(Carbon::create($anio, $mes, 1)->locale('es')->translatedFormat('F'));
 
         $todosPedidosMes = Pedido::with(['materiales', 'quoteRequest'])
             ->where(function ($query) use ($mes, $anio) {

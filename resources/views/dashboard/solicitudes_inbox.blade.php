@@ -122,7 +122,7 @@
 
                                 <!-- 2. NUEVO: Botón de Nota de Venta Oficial -->
                                 @php
-                                    $pedidoVinculado = \App\Models\Pedido::where('quote_request_id', $solicitud->id)->first();
+                                    $pedidoVinculado = $solicitud->pedido;
                                 @endphp
 
                                 @if($pedidoVinculado)

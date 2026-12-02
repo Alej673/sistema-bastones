@@ -375,7 +375,7 @@ class CotizacionPedidoService
         }
 
         $rutaImagenPdf    = $this->imagenes->resolverRutaPedido($pedido);
-        $telefonoWhatsapp = Ajuste::where('llave', 'telefono_whatsapp')->value('valor') ?? '099 985 6725';
+        $telefonoWhatsapp = Ajuste::where('llave', 'contacto_whatsapp')->value('valor') ?? '099 985 6725';
 
         return compact(
             'pedido',
