@@ -34,3 +34,17 @@ jobs:
 
       - name: Ejecutar suite de pruebas
         run: php artisan test tests/Feature/CoreServiciosTest.php tests/Feature/RendimientoConsultasTest.php
+
+      - name: Instalar dependencias Composer
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Configurar Node.js y compilar assets (Vite)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Construir frontend
+        run: |
+          npm ci
+          npm run build
