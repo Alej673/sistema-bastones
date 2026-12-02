@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ImagenStorageService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class CotizacionController extends Controller
 {
-    public function generarLinkWhatsapp(Request $request)
+    public function generarLinkWhatsapp(Request $request, ImagenStorageService $imagenes)
     {
         // 1. Validamos los datos que envía tu fetch() desde catalogo.js
         $request->validate([
@@ -24,7 +24,7 @@ class CotizacionController extends Controller
         // 2. Si el cliente subió una imagen (o si tu JS la comprimió y la envió)
         if ($request->hasFile('imagen_referencia')) {
             // La guardamos en una carpeta separada para no mezclarla con las del catálogo oficial
-            $rutaImagen = $request->file('imagen_referencia')->store('referencias_clientes', 'public');
+            $rutaImagen = $imagenes->guardar($request->file('imagen_referencia'), 'referencias_clientes');
             
             // Generamos la URL completa (ej: http://tusitio.com/storage/referencias_clientes/foto.jpg)
             $urlImagen = asset('storage/' . $rutaImagen);

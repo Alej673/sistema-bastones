@@ -10,7 +10,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Mail\Mailables\Attachment;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Pedido;
-use App\Models\QuoteRequest;
+use App\Services\ImagenStorageService;
 
 class NotaVentaMailable extends Mailable
 {
@@ -68,7 +68,7 @@ class NotaVentaMailable extends Mailable
             $pedido->materiales->first()->nombre_material = $nombreLimpio;
         }
 
-        $rutaImagenPdf = $this->resolverRutaImagenPedido($pedido);
+        $rutaImagenPdf = app(ImagenStorageService::class)->resolverRutaPedido($pedido);
 
         // 1. Renderizamos el PDF en la memoria usando tu vista comercial
         $pdf = Pdf::loadView('reportes.nota', compact(
@@ -83,46 +83,5 @@ class NotaVentaMailable extends Mailable
             Attachment::fromData(fn () => $pdf->output(), 'Nota_Venta_' . $this->pedido->id . '.pdf')
                     ->withMime('application/pdf'),
         ];
-    }
-
-    /**
-     * Resuelve la ruta absoluta de la imagen de referencia del pedido
-     * (misma lógica segura que CotizadorController::resolverRutaImagenPedido).
-     */
-    private function resolverRutaImagenPedido(Pedido $pedido): ?string
-    {
-        $relativa = null;
-
-        if ($pedido->imagen_referencia) {
-            $relativa = $pedido->imagen_referencia;
-        } elseif ($pedido->quote_request_id) {
-            $solicitud = QuoteRequest::find($pedido->quote_request_id);
-            if ($solicitud && $solicitud->imagen_path) {
-                $relativa = $solicitud->imagen_path;
-            }
-        }
-
-        if (!$relativa) {
-            return null;
-        }
-
-        $relativa = ltrim($relativa, '/');
-
-        if (str_contains($relativa, '..') || str_contains($relativa, "\0")) {
-            return null;
-        }
-
-        $candidatas = [
-            storage_path('app/public/' . $relativa),
-            public_path('storage/' . $relativa),
-        ];
-
-        foreach ($candidatas as $ruta) {
-            if (is_file($ruta)) {
-                return $ruta;
-            }
-        }
-
-        return null;
     }
 }

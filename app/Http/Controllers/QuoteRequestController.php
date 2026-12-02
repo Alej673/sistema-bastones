@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\QuoteRequest;
+use App\Services\ImagenStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -60,7 +61,7 @@ class QuoteRequestController extends Controller
     /**
      * Guarda una nueva solicitud de cotización enviada por el cliente.
      */
-    public function store(Request $request)
+    public function store(Request $request, ImagenStorageService $imagenes)
     {
         $validated = $request->validate([
             'nombre'                      => 'required|string|max:255',
@@ -97,7 +98,7 @@ class QuoteRequestController extends Controller
 
         try {
             if ($request->hasFile('imagen_referencia')) {
-                $rutaSubida = $request->file('imagen_referencia')->store('referencias_kardex', 'public');
+                $rutaSubida = $imagenes->guardar($request->file('imagen_referencia'), 'referencias_kardex');
                 $datos['imagen_path'] = $rutaSubida;
             } elseif ($rutaCatalogo) {
                 $datos['imagen_path'] = $rutaCatalogo;
@@ -111,7 +112,7 @@ class QuoteRequestController extends Controller
 
         } catch (\Throwable $e) {
             if ($rutaSubida) {
-                Storage::disk('public')->delete($rutaSubida);
+                $imagenes->eliminar($rutaSubida);
             }
 
             Log::error('Error al guardar solicitud de cotización: ' . $e->getMessage());

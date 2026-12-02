@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Pedido;
 use App\Models\Insumo;
-use App\Models\Movimiento;
 use App\Models\QuoteRequest;
 use App\Models\CatalogItem;
 use App\Support\MaterialesIgnorables;
@@ -12,115 +11,16 @@ use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Mail\NotaVentaMailable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use App\Services\FinanzasTallerService;
+use App\Services\ImagenStorageService;
+use App\Services\KardexService;
 
 class VentasController extends Controller
 {
-
-    /**
-     * Intenta resolver el Insumo real del Kardex correspondiente a una línea
-     * de material cotizada. Devuelve null si no lo logra encontrar.
-     *
-     * Estrategia (en orden):
-     *  1. Por insumo_id, si ya venía enlazado desde la cotización.
-     *  2. Por coincidencia flexible del nombre completo cotizado.
-     *  3. Por categoría detectada + palabras clave del "color/variante".
-     */
-    private function resolverInsumo($item): ?Insumo
-    {
-        // 1. Ya viene enlazado
-        if ($item->insumo_id) {
-            $insumo = Insumo::find($item->insumo_id);
-            if ($insumo) {
-                return $insumo;
-            }
-        }
-
-        $nombreCotizado = $item->nombre_material;
-
-        // 2. Coincidencia flexible del nombre completo
-        // (paréntesis y espacios dobles se vuelven comodines)
-        $nombreLimpio = str_replace(['(', ')', ' '], '%', $nombreCotizado);
-        $nombreLimpio = preg_replace('/%+/', '%', $nombreLimpio);
-
-        $insumo = Insumo::where('nombre', 'LIKE', "%{$nombreLimpio}%")->first();
-        if ($insumo) {
-            return $insumo;
-        }
-
-        // 3. Detección de categoría + variante
-        $nombreMinuscula = strtolower($nombreCotizado);
-        $tagDetectado = $this->detectarCategoria($nombreMinuscula);
-
-        if (!$tagDetectado) {
-            return null;
-        }
-
-        // Insumos fijos de ensamblaje: uno solo por categoría, sin variantes
-        if (in_array($tagDetectado, ['cinchos', 'elastico'])) {
-            return Insumo::where('categoria', $tagDetectado)->first();
-        }
-
-        // Insumos con variedad de color/diseño: aislamos la variante real
-        $textoVariante = $this->extraerVariante($nombreCotizado);
-        $palabrasClave = array_filter(explode(' ', trim($textoVariante)));
-
-        $query = Insumo::where('categoria', $tagDetectado);
-        foreach ($palabrasClave as $palabra) {
-            $palabraValida = trim($palabra);
-            if (strlen($palabraValida) >= 2) {
-                $query->where('nombre', 'LIKE', '%' . $palabraValida . '%');
-            }
-        }
-
-        return $query->first();
-    }
-
-    /**
-     * Detecta a qué categoría del Kardex pertenece un nombre de material
-     * cotizado, según los 8 tags reales usados en toda la app.
-     */
-    private function detectarCategoria(string $nombreMinuscula): ?string
-    {
-        return match (true) {
-            str_contains($nombreMinuscula, 'base')                                             => 'base_baston',
-            str_contains($nombreMinuscula, 'lana') || str_contains($nombreMinuscula, 'cuerpo')  => 'lana',
-            str_contains($nombreMinuscula, 'garza')                                             => 'cinta_garza',
-            str_contains($nombreMinuscula, 'satin') || str_contains($nombreMinuscula, 'satín')  => 'cinta_satin',
-            str_contains($nombreMinuscula, 'gross')                                             => 'cinta_gross',
-            str_contains($nombreMinuscula, 'cortina')                                           => 'cortina_fiesta',
-            str_contains($nombreMinuscula, 'cincho')                                            => 'cinchos',
-            str_contains($nombreMinuscula, 'elástico') || str_contains($nombreMinuscula, 'elastico') => 'elastico',
-            default => null,
-        };
-    }
-
-    /**
-     * Extrae la "variante" real (color / medida) de un nombre de material
-     * cotizado con formato "Prefijo: Variante" (ej. "Cortina de Fiesta: Rojo").
-     * Si no hay ":", cae de vuelta a limpiar palabras conocidas como respaldo.
-     */
-    private function extraerVariante(string $nombreCotizado): string
-    {
-        if (str_contains($nombreCotizado, ':')) {
-            return trim(explode(':', $nombreCotizado, 2)[1]);
-        }
-
-        // Respaldo por si algún día se guarda un nombre sin ":"
-        $palabrasBasura = [
-            'lazo', 'simple', 'flor', 'corte', 'cinta', 'cortina',
-            'de', 'fiesta', 'lana', 'base', 'cuerpo', 'c/', 'nombre',
-            ':', '1', '2', '3',
-        ];
-
-        return str_ireplace($palabrasBasura, '', $nombreCotizado);
-    }
-
     // =======================================================
     // LISTADO PRINCIPAL DE VENTAS + KPIs
     // =======================================================
@@ -270,7 +170,7 @@ class VentasController extends Controller
     // =======================================================
     // CAMBIO DE ESTADO + DESCUENTO DE INVENTARIO
     // =======================================================
-    public function actualizarEstado(Request $request, $id)
+    public function actualizarEstado(Request $request, $id, KardexService $kardex)
     {
         $validador = Validator::make($request->all(), [
             'estado' => 'required|string|in:pendiente,en_produccion,realizado,cancelado',
@@ -290,7 +190,7 @@ class VentasController extends Controller
         $nuevoEstado = $validador->validated()['estado'];
 
         try {
-            $resultado = DB::transaction(function () use ($id, $nuevoEstado) {
+            $resultado = DB::transaction(function () use ($id, $nuevoEstado, $kardex) {
                 $pedido = Pedido::lockForUpdate()->findOrFail($id);
 
                 // Blindaje backend: un pedido ya realizado no puede cambiar de estado
@@ -300,56 +200,21 @@ class VentasController extends Controller
 
                 $pedido->load('materiales');
 
-                $materialesNoEncontrados = [];
-                $materialesEnNegativo    = [];
-                $listaExitosos           = [];
+                $resumenDescuento = [
+                    'descontados'    => [],
+                    'no_encontrados' => [],
+                    'en_negativo'    => [],
+                ];
 
-                // Solo descontar si pasa a 'realizado' (el blindaje de arriba impide doble descuento).
                 if ($nuevoEstado === 'realizado') {
-                    $pedido->fecha_realizado = now();
-
-                    foreach ($pedido->materiales as $item) {
-
-                        // Servicios / mano de obra / coti-rápida: nunca tocan inventario
-                        // ni cuentan como "material no encontrado".
-                        if (MaterialesIgnorables::esIgnorable($item->nombre_material)) {
-                            continue;
-                        }
-
-                        $insumoResuelto = $this->resolverInsumo($item);
-                        $insumo = $insumoResuelto
-                            ? Insumo::lockForUpdate()->find($insumoResuelto->id)
-                            : null;
-
-                        // Si la búsqueda inteligente encontró el insumo pero la línea
-                        // no traía insumo_id, lo amarramos permanentemente.
-                        if ($insumo && !$item->insumo_id) {
-                            $item->insumo_id = $insumo->id;
-                            $item->save();
-                        }
-
-                        if ($insumo) {
-                            $insumo->stock_actual -= $item->cantidad_requerida;
-                            $insumo->save();
-
-                            $listaExitosos[] = $item->nombre_material . ' (' . $item->cantidad_requerida . ')';
-
-                            if ($insumo->stock_actual < 0) {
-                                $materialesEnNegativo[] = $insumo->nombre . ' (Quedó en ' . $insumo->stock_actual . ')';
-                            }
-
-                            Movimiento::create([
-                                'insumo_id'       => $insumo->id,
-                                'tipo_movimiento' => 'Salida (Venta)',
-                                'cantidad'        => -$item->cantidad_requerida,
-                                'detalle'         => 'Descuento automático por Pedido #' . str_pad($pedido->id, 4, '0', STR_PAD_LEFT),
-                            ]);
-                        } else {
-                            $materialesNoEncontrados[] = $item->nombre_material;
-                        }
+                    if (is_null($pedido->fecha_realizado)) {
+                        $pedido->fecha_realizado = now();
                     }
 
-                    $pedido->inventario_descontado = true;
+                    if (!$pedido->inventario_descontado) {
+                        $resumenDescuento              = $kardex->descontarPorPedido($pedido);
+                        $pedido->inventario_descontado = true;
+                    }
                 }
 
                 $pedido->estado = $nuevoEstado;
@@ -376,9 +241,9 @@ class VentasController extends Controller
 
                 return [
                     'bloqueado'      => false,
-                    'descontados'    => $listaExitosos,
-                    'no_encontrados' => $materialesNoEncontrados,
-                    'en_negativo'    => $materialesEnNegativo,
+                    'descontados'    => $resumenDescuento['descontados'],
+                    'no_encontrados' => $resumenDescuento['no_encontrados'],
+                    'en_negativo'    => $resumenDescuento['en_negativo'],
                 ];
             }, 3);
 
@@ -441,7 +306,7 @@ class VentasController extends Controller
     // =======================================================
     // GESTIÓN DE IMAGEN A POSTERIORI (MÓDULO DE VENTAS)
     // =======================================================
-    public function gestionarImagenPedido(Request $request, $id)
+    public function gestionarImagenPedido(Request $request, $id, ImagenStorageService $imagenes)
     {
         if ($request->input('accion') !== 'eliminar') {
             $request->validate([
@@ -461,7 +326,7 @@ class VentasController extends Controller
             if ($request->input('accion') === 'eliminar') {
                 if ($pedido->imagen_referencia) {
                     // 1. Borramos el archivo FÍSICO del disco duro para no dejar basura
-                    Storage::disk('public')->delete($pedido->imagen_referencia);
+                    $imagenes->eliminar($pedido->imagen_referencia);
                     
                     // 2. Limpiamos la base de datos
                     $pedido->imagen_referencia = null;
@@ -479,7 +344,7 @@ class VentasController extends Controller
                 $imagenAnterior = $pedido->imagen_referencia;
 
                 // Guardamos la nueva foto en el storage
-                $rutaImagen = $request->file('nueva_imagen')->store('cotizaciones_referencias', 'public');
+                $rutaImagen = $imagenes->guardar($request->file('nueva_imagen'), 'cotizaciones_referencias');
                 
                 // Actualizamos la base de datos
                 $pedido->imagen_referencia = $rutaImagen;
@@ -487,7 +352,7 @@ class VentasController extends Controller
 
                 // Borramos la foto anterior solo cuando la nueva ya quedó persistida
                 if ($imagenAnterior) {
-                    Storage::disk('public')->delete($imagenAnterior);
+                    $imagenes->eliminar($imagenAnterior);
                 }
 
                 return response()->json([
@@ -513,7 +378,7 @@ class VentasController extends Controller
     // =======================================================
     // REPORTE MENSUAL (PDF)
     // =======================================================
-    public function generarReporteMensual(Request $request, FinanzasTallerService $finanzas)
+    public function generarReporteMensual(Request $request, FinanzasTallerService $finanzas, KardexService $kardex)
     {
         $mes  = (int) $request->input('mes', Carbon::now()->month);
         $anio = (int) $request->input('anio', Carbon::now()->year);
@@ -574,7 +439,7 @@ class VentasController extends Controller
                     // insumo_id, es porque actualizarEstado() tampoco pudo
                     // resolverlo. Reintentamos una vez más aquí por si el
                     // insumo se dio de alta DESPUÉS de descontar el pedido.
-                    $insumo = $this->resolverInsumo($mat);
+                    $insumo = $kardex->resolverInsumo($mat);
 
                     if ($insumo) {
                         $nombre = $mat->nombre_material;

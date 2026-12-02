@@ -26,8 +26,9 @@
 
         @if($esRapida)
             @php
-                // Limpiamos el texto para mostrar solo el nombre (Ej. "Fufucha de Primera Comunión")
-                $nombreProducto = str_replace('[COTI-RÁPIDA] ', '', $pedido->materiales->first()->nombre_material);
+                // Limpiamos el prefijo y convertimos cualquier <br><small> heredado en un guion limpio
+                $rawProducto    = str_replace('[COTI-RÁPIDA] ', '', $pedido->materiales->first()->nombre_material ?? '');
+                $nombreProducto = trim(strip_tags(str_replace(['<br>', '<br/>', '<br />'], ' - ', $rawProducto)));
             @endphp
             <span class="badge" style="background-color: var(--accent-purple); color: white; font-weight: 600;">
                 <i class="fa-solid fa-star me-1" style="font-size: 0.75rem;"></i> Manualidad

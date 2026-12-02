@@ -5,11 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Pedido;
 use App\Models\Insumo;
 use App\Models\QuoteRequest;
-use App\Models\Movimiento;
 use Carbon\Carbon;
 use App\Support\MaterialesIgnorables;
 use Illuminate\Support\Facades\DB;
 use App\Services\FinanzasTallerService;
+use App\Services\KardexService;
 
 class DashboardController extends Controller
 {
@@ -142,27 +142,9 @@ class DashboardController extends Controller
         return response()->json(['success' => true]);
     }
 
-    public function arreglarStock($insumo_id)
+    public function arreglarStock($insumo_id, KardexService $kardex)
     {
-        DB::transaction(function () use ($insumo_id) {
-            $insumo = Insumo::lockForUpdate()->findOrFail($insumo_id);
-
-            if ($insumo->stock_actual < 0) {
-                // Calculamos cuánto material hay que "inyectar" para llegar a 0
-                $cantidadAjuste = abs($insumo->stock_actual);
-
-                $insumo->stock_actual = 0;
-                $insumo->save();
-
-                // Guardamos el movimiento en el Kardex para no dejar huérfana la auditoría
-                Movimiento::create([
-                    'insumo_id'       => $insumo->id,
-                    'tipo_movimiento' => 'Entrada (Ajuste)',
-                    'cantidad'        => $cantidadAjuste,
-                    'detalle'         => 'Ajuste automático (Deuda saneada desde Panel)',
-                ]);
-            }
-        }, 3);
+        $kardex->sanearDeudaStock((int) $insumo_id);
 
         return response()->json(['success' => true]);
     }

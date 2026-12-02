@@ -212,7 +212,7 @@
                     <h1 class="empresa">Arte Titi_Val</h1>
                     <p class="subtitulo">Nota de Venta Oficial</p>
                     <span class="pildora">N.º {{ str_pad($pedido->id, 5, '0', STR_PAD_LEFT) }}</span>
-                    <p class="contacto">WhatsApp / Contacto: 0999856725</p>
+                    <p class="contacto">WhatsApp / Contacto: {{ $telefonoWhatsapp ?? '099 985 6725' }}</p>
                 </td>
             </tr>
         </table>

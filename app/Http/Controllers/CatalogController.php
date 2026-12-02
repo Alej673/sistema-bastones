@@ -3,15 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\CatalogItem;
+use App\Services\ImagenStorageService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class CatalogController extends Controller
 {
     // Límites de saturación para no llenar de más la landing page
     const LIMITE_CARRUSEL = 3;
     const LIMITE_DESTACADOS = 6;
+
+    public function __construct(private ImagenStorageService $imagenes)
+    {
+    }
 
     // 1. Mostrar la lista de bastones con Filtros y Paginación
     public function index(Request $request)
@@ -94,7 +97,7 @@ class CatalogController extends Controller
         ]);
 
         // Guardar la foto
-        $rutaImagen = $this->comprimirYGuardarImagen($request->file('imagen'), 'catalogo');
+        $rutaImagen = $this->imagenes->guardar($request->file('imagen'), 'catalogo', true);
 
         // Registrar en la base de datos
         CatalogItem::create([
@@ -110,85 +113,6 @@ class CatalogController extends Controller
         ]);
 
         return back()->with('success', '¡Artículo agregado al catálogo con éxito!');
-    }
-
-    /**
-     * Redimensiona y comprime cualquier foto a formato WebP ligero.
-     */
-    private function comprimirYGuardarImagen($archivo, $directorio)
-    {
-        if (!function_exists('imagewebp')) {
-            return $archivo->store($directorio, 'public');
-        }
-
-        $rutaOrigen = $archivo->getRealPath();
-        $info = getimagesize($rutaOrigen);
-        $mime = $info['mime'] ?? '';
-
-        // Cargar imagen según su tipo
-        switch ($mime) {
-            case 'image/jpeg':
-                $imagenOriginal = imagecreatefromjpeg($rutaOrigen);
-                break;
-            case 'image/png':
-                $imagenOriginal = imagecreatefrompng($rutaOrigen);
-                break;
-            case 'image/webp':
-                $imagenOriginal = imagecreatefromwebp($rutaOrigen);
-                break;
-            default:
-                // Si el formato no coincide, se guarda el archivo original directamente
-                return $archivo->store($directorio, 'public');
-        }
-
-        if (!$imagenOriginal) {
-            return $archivo->store($directorio, 'public');
-        }
-
-        $anchoOriginal = imagesx($imagenOriginal);
-        $altoOriginal  = imagesy($imagenOriginal);
-
-        // Ajustar resolución máxima conservando la proporción
-        $anchoMaximo = 1200;
-        if ($anchoOriginal > $anchoMaximo) {
-            $nuevoAncho = $anchoMaximo;
-            $nuevoAlto  = (int) (($altoOriginal / $anchoOriginal) * $anchoMaximo);
-        } else {
-            $nuevoAncho = $anchoOriginal;
-            $nuevoAlto  = $altoOriginal;
-        }
-
-        // Crear lienzo con las nuevas dimensiones
-        $lienzo = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
-
-        // Preservar transparencias si la imagen proviene de un PNG/WebP
-        imagealphablending($lienzo, false);
-        imagesavealpha($lienzo, true);
-
-        imagecopyresampled(
-            $lienzo, $imagenOriginal,
-            0, 0, 0, 0,
-            $nuevoAncho, $nuevoAlto,
-            $anchoOriginal, $altoOriginal
-        );
-
-        // Generar nombre único en formato .webp
-        $nombreArchivo = Str::random(40) . '.webp';
-        $rutaAlmacenamiento = $directorio . '/' . $nombreArchivo;
-
-        // Capturar el stream en memoria con compresión al 80% de calidad
-        ob_start();
-        imagewebp($lienzo, null, 80);
-        $contenidoComprimido = ob_get_clean();
-
-        // Guardar en el disco público de Laravel
-        Storage::disk('public')->put($rutaAlmacenamiento, $contenidoComprimido);
-
-        // Liberar memoria del servidor
-        imagedestroy($imagenOriginal);
-        imagedestroy($lienzo);
-
-        return $rutaAlmacenamiento;
     }
 
     // 3. Activar/Desactivar un bastón (Ocultarlo de la landing page)
@@ -207,9 +131,7 @@ class CatalogController extends Controller
         $item = CatalogItem::findOrFail($id);
 
         // Borrar la foto física del servidor
-        if (Storage::disk('public')->exists($item->imagen_path)) {
-            Storage::disk('public')->delete($item->imagen_path);
-        }
+        $this->imagenes->eliminar($item->imagen_path);
 
         // Borrar el registro de la BD
         $item->delete();
@@ -246,14 +168,14 @@ class CatalogController extends Controller
         $imagenAnterior = null;
         if ($request->hasFile('imagen')) {
             $imagenAnterior = $item->imagen_path;
-            $item->imagen_path = $this->comprimirYGuardarImagen($request->file('imagen'), 'catalogo');
+            $item->imagen_path = $this->imagenes->guardar($request->file('imagen'), 'catalogo', true);
         }
 
         // 5. Guardar cambios
         $item->save();
 
-        if (!empty($imagenAnterior) && Storage::disk('public')->exists($imagenAnterior)) {
-            Storage::disk('public')->delete($imagenAnterior);
+        if (!empty($imagenAnterior)) {
+            $this->imagenes->eliminar($imagenAnterior);
         }
 
         return back()->with('success', '¡Artículo actualizado correctamente!');
